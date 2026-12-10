@@ -4,7 +4,7 @@
 # kkstatfun
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18936019.svg)](https://doi.org/10.5281/zenodo.18936019)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/kostadinoff/kkstatfun/releases)
+[![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)](https://github.com/kostadinoff/kkstatfun/releases)
 
 **R Statistical Analysis Toolkit for Medical and Epidemiology**
 
@@ -152,28 +152,28 @@ df_strat <- data.frame(
 df_strat %>% kk_stratified_2x2(coffee, chd, smoking)
 #> $pooled_or
 #> # A tibble: 1 × 4
-#>   Estimate Lower Upper Method         
-#>      <dbl> <dbl> <dbl> <chr>          
+#>   Estimate Lower Upper Method
+#>      <dbl> <dbl> <dbl> <chr>
 #> 1     2.16  1.07  4.35 Mantel-Haenszel
-#> 
+#>
 #> $pooled_rr
 #> # A tibble: 1 × 4
-#>   Estimate Lower Upper Method         
-#>      <dbl> <dbl> <dbl> <chr>          
+#>   Estimate Lower Upper Method
+#>      <dbl> <dbl> <dbl> <chr>
 #> 1     1.85  1.05  3.25 Mantel-Haenszel
-#> 
+#>
 #> $homogeneity_test
 #> # A tibble: 1 × 4
 #>   Test                       Statistic    DF P_Value
 #>   <chr>                          <dbl> <dbl>   <dbl>
 #> 1 Mantel-Haenszel Chi-square      3.96     1  0.0465
-#> 
+#>
 #> $breslow_day
 #> # A tibble: 1 × 5
-#>   Test        Statistic    DF P_Value Interpretation        
-#>   <chr>           <dbl> <dbl>   <dbl> <chr>                 
+#>   Test        Statistic    DF P_Value Interpretation
+#>   <chr>           <dbl> <dbl>   <dbl> <chr>
 #> 1 Breslow-Day      2.07     1   0.151 ORs appear homogeneous
-#> 
+#>
 #> $stratum_specific
 #> # A tibble: 2 × 7
 #>   Stratum       OR    RR Exposed_Cases Exposed_Total Unexposed_Cases Unexposed_Total
@@ -242,8 +242,8 @@ df_matched <- tibble::tibble(
 )
 kk_matched_case_control(df_matched, set_id, case, oc_use, ratio = "1:2")
 #> # A tibble: 1 × 9
-#>   matched_sets n_cases n_controls odds_ratio conf.low conf.high p.value method            
-#>          <int>   <int>      <int>      <dbl>    <dbl>     <dbl>   <dbl> <chr>             
+#>   matched_sets n_cases n_controls odds_ratio conf.low conf.high p.value method
+#>          <int>   <int>      <int>      <dbl>    <dbl>     <dbl>   <dbl> <chr>
 #> 1           50      50        100       1.75    0.879      3.46   0.111 Conditional Logis…
 #> # ℹ 1 more variable: interpretation <chr>
 ```
@@ -275,7 +275,7 @@ df_crossover <- tibble::tibble(
 kk_case_crossover(df_crossover, patient_id, event, exertion)
 #> # A tibble: 1 × 8
 #>   n_patients n_windows odds_ratio conf.low conf.high p.value method         interpretation
-#>        <int>     <int>      <dbl>    <dbl>     <dbl>   <dbl> <chr>          <chr>         
+#>        <int>     <int>      <dbl>    <dbl>     <dbl>   <dbl> <chr>          <chr>
 #> 1         40        80       9.50     2.21      40.8 0.00246 Self-Controll… Case-crossove…
 ```
 
@@ -289,8 +289,9 @@ kk_case_crossover(df_crossover, patient_id, event, exertion)
 Calculates crude and model-adjusted Population Attributable Fraction
 (PAF), Attributable Fraction in Exposed ($\text{AF}_{\text{exp}}$), and
 Population Attributable Risk ($\text{PAR}$). Uses Bruzzi’s model-based
-standardization and Miettinen’s formula via logistic regression for
-adjusted estimates with bootstrap confidence intervals.
+standardization and Miettinen’s adjusted-RR formula (via modified
+Poisson regression, avoiding odds-ratio inflation on common outcomes)
+with non-parametric percentile bootstrap confidence intervals.
 
 - **Epidemiological Example**: Estimating the population attributable
   fraction of smoking on disease risk adjusted for age and BMI
@@ -306,35 +307,38 @@ df_paf <- data.frame(
 )
 kk_paf(df_paf, outcome = disease, exposure = smoking, covariates = c("age", "bmi"), n_boot = 100)
 #> # A tibble: 5 × 5
-#>   metric                             estimate conf_low conf_high method                   
-#>   <chr>                                 <dbl>    <dbl>     <dbl> <chr>                    
-#> 1 PAF (Crude)                         -0.162   -0.932     0.300  Crude Risk Difference / …
-#> 2 AF (Exposed)                        -0.558    0         0.0621 Attributable Fraction in…
-#> 3 PAR (Population Attributable Risk)  -0.0447  -0.107     0.0172 Absolute Risk Difference…
-#> 4 PAF (Adjusted - Bruzzi)             -0.159   -0.0463    0.146  Bruzzi Model Standardiza…
-#> 5 PAF (Adjusted - Miettinen)          -0.237   -0.512     0.0571 Miettinen Formula (p_cas…
+#>   metric                             estimate conf_low conf_high method
+#>   <chr>                                 <dbl>    <dbl>     <dbl> <chr>
+#> 1 PAF (Crude)                         -0.162   -0.351  -0.000144 Crude Risk Difference / …
+#> 2 AF (Exposed)                        -0.558   -1.59    0.0621   Attributable Fraction in…
+#> 3 PAR (Population Attributable Risk)  -0.0447  -0.0929  0.00352  Absolute Risk Difference…
+#> 4 PAF (Adjusted - Bruzzi)             -0.159   -0.320   0.0414   Bruzzi Model Standardiza…
+#> 5 PAF (Adjusted - Miettinen)          -0.161   -0.331   0.0413   Miettinen Formula (p_cas…
 ```
 
 > **Interpretation.** The function returns a 5-row summary table
 > comparing crude and model-adjusted attributable risk metrics: -
 > **Crude PAF**: $\text{PAF} = -16.2\%$
-> ($95\%\text{ CI: } -93.2\%\text{ to } 30.0\%$). - **AF in Exposed**:
+> ($95\%\text{ CI: } -35.1\%\text{ to } -0.01\%$). - **AF in Exposed**:
 > $\text{AF}_{\text{exp}} = -55.8\%$
-> ($95\%\text{ CI: } 0.0\%\text{ to } 6.2\%$). - **PAR (Population
+> ($95\%\text{ CI: } -159.0\%\text{ to } 6.2\%$). - **PAR (Population
 > Attributable Risk)**: $\text{PAR} = -0.045$ absolute risk difference
-> ($95\%\text{ CI: } -0.107\text{ to } 0.017$). - **Adjusted PAF
+> ($95\%\text{ CI: } -0.093\text{ to } 0.004$). - **Adjusted PAF
 > (Bruzzi)**: Model-standardized $\text{PAF}_{\text{adj}} = -15.9\%$
-> ($95\%\text{ CI: } -4.2\%\text{ to } 13.4\%$) controlling for age and
-> BMI. - **Adjusted PAF (Miettinen)**:
-> $\text{PAF}_{\text{adj}} = -23.7\%$
-> ($95\%\text{ CI: } -47.1\%\text{ to } 4.9\%$).
+> ($95\%\text{ CI: } -32.0\%\text{ to } 4.1\%$) controlling for age and
+> BMI. - **Adjusted PAF (Miettinen)**: Adjusted-RR
+> $\text{PAF}_{\text{adj}} = -16.1\%$
+> ($95\%\text{ CI: } -33.1\%\text{ to } 4.1\%$) via modified Poisson
+> regression (avoiding odds-ratio inflation on common outcomes).
 >
 > In simulated data where exposure happens to be slightly less prevalent
-> among cases by chance, the attributable fractions are negative. In
+> among cases by chance, the attributable fractions are negative and the
+> bootstrap confidence intervals bracket the point estimates. In
 > observational studies with a true harmful risk factor
-> ($\text{OR} > 1$), Bruzzi’s model-standardization isolates the true
+> ($\text{RR} > 1$) and calibrated population risk predictions, Bruzzi’s
+> model standardization and Miettinen’s adjusted-RR formula isolate the
 > proportion of population cases attributable to exposure after
-> eliminating confounding by age and BMI.
+> controlling for age and BMI.
 
 #### `kk_trend_test(data, exposure_level, outcome)` / `prop_trend_test()`
 
@@ -382,10 +386,10 @@ df_treatment <- data.frame(
 )
 df_treatment %>% kk_nnt(statin, event)
 #> # A tibble: 3 × 6
-#>   Metric Estimate   Lower   Upper Conf_Level Note         
-#>   <chr>     <dbl>   <dbl>   <dbl>      <dbl> <chr>        
+#>   Metric Estimate   Lower   Upper Conf_Level Note
+#>   <chr>     <dbl>   <dbl>   <dbl>      <dbl> <chr>
 #> 1 NNT      25     14.9    76.3          0.95 "Significant"
-#> 2 ARR       0.04   0.0131  0.0669       0.95 ""           
+#> 2 ARR       0.04   0.0131  0.0669       0.95 ""
 #> 3 RRR       0.571  0.225   0.763        0.95 ""
 ```
 
@@ -414,8 +418,8 @@ df_surv_nnt <- data.frame(
 )
 kk_survival_nnt(df_surv_nnt, time, status, rx, times = c(10, 20, 30))
 #> # A tibble: 3 × 11
-#>    time S_control S_treated   ARR ARR_low ARR_high Metric   NNT NNT_low NNT_high Note     
-#>   <dbl>     <dbl>     <dbl> <dbl>   <dbl>    <dbl> <chr>  <dbl>   <dbl>    <dbl> <chr>    
+#>    time S_control S_treated   ARR ARR_low ARR_high Metric   NNT NNT_low NNT_high Note
+#>   <dbl>     <dbl>     <dbl> <dbl>   <dbl>    <dbl> <chr>  <dbl>   <dbl>    <dbl> <chr>
 #> 1    10     0.631     0.897 0.266   0.151    0.381 NNT     3.76    2.62     6.61 Signific…
 #> 2    20     0.463     0.810 0.347   0.216    0.478 NNT     2.88    2.09     4.62 Signific…
 #> 3    30     0.262     0.710 0.447   0.313    0.581 NNT     2.23    1.72     3.19 Signific…
@@ -436,7 +440,7 @@ confounder required to explain away the finding.
 # Observed OR of 2.5 with 20% estimated confounding bias prevalence
 kk_sensitivity_analysis(or_observed = 2.5, p_bias = 0.20)
 #> # A tibble: 3 × 4
-#>   Metric                                    Value Interpretation                     Note 
+#>   Metric                                    Value Interpretation                     Note
 #>   <chr>                                     <dbl> <chr>                              <chr>
 #> 1 Observed Association                        2.5 Harmful association                Base…
 #> 2 Confounder Prevalence Difference (p_bias)   0.2 Assumed maximum prevalence differ… Assu…
@@ -470,7 +474,7 @@ df_ir %>% kk_incidence_rate(cases, pyears, by = arm)
 #> # A tibble: 2 × 13
 #>   stratum   cases person_time  rate rate_low rate_high multiplier conf.level rate_ratio
 #>   <fct>     <dbl>       <dbl> <dbl>    <dbl>     <dbl>      <dbl>      <dbl>      <dbl>
-#> 1 unexposed    15        1200  12.5     7.00      20.6       1000       0.95        1  
+#> 1 unexposed    15        1200  12.5     7.00      20.6       1000       0.95        1
 #> 2 exposed      40        1000  40      28.6       54.5       1000       0.95        3.2
 #> # ℹ 4 more variables: rr_low <dbl>, rr_high <dbl>, rr_p <dbl>, reference <fct>
 ```
@@ -553,7 +557,7 @@ kk_sero_incidence(pat, age, seropos, method = "catalytic", age_breaks = seq(0, 7
 #> 2     14.9     25.2          0.530        0.732 0.0541  0.0365    0.0718
 #> 3     25.2     34.9          0.732        0.820 0.0414  0.0150    0.0678
 #> 4     34.9     45.0          0.820        0.861 0.0252 -0.00655   0.0570
-#> 5     45.0     54.9          0.861        0.935 0.0771  0.0324    0.122 
+#> 5     45.0     54.9          0.861        0.935 0.0771  0.0324    0.122
 #> 6     54.9     65.0          0.935        0.957 0.0409 -0.0158    0.0976
 ```
 
@@ -653,8 +657,8 @@ df_bal <- data.frame(
 df_bal %>% kk_smd(arm, variables = c("age", "smoker"))
 #> # A tibble: 2 × 8
 #>   variable level type        group1 group2    smd abs_smd imbalanced
-#> * <chr>    <chr> <chr>        <dbl>  <dbl>  <dbl>   <dbl> <lgl>     
-#> 1 age      <NA>  continuous   50.1    55.5 -0.739   0.739 TRUE      
+#> * <chr>    <chr> <chr>        <dbl>  <dbl>  <dbl>   <dbl> <lgl>
+#> 1 age      <NA>  continuous   50.1    55.5 -0.739   0.739 TRUE
 #> 2 smoker   1     categorical   0.45    0.4  0.101   0.101 TRUE
 ```
 
@@ -669,8 +673,11 @@ df_bal %>% kk_smd(arm, variables = c("age", "smoker"))
 Estimates a **propensity score**, forms
 **inverse-probability-of-treatment weights** (ATE or ATT, optionally
 stabilized), and returns the weighted **risk difference and risk ratio**
-with robust CIs. Use `kk_smd` on the weighted sample to confirm the
-covariates are balanced.
+(binary outcomes) or **mean difference** (continuous outcomes) with HC2
+sandwich or two-stage bootstrap CIs (`se_method = "bootstrap"`), plus
+weight and positivity diagnostics in `attr(res, "diagnostics")`. Use
+`kk_smd` for pre-weighting balance and weighted SMDs with
+`attr(res, "weights")` to confirm post-weighting balance.
 
 - **Epidemiological Example**: Estimating the causal effect of a
   treatment on a binary outcome from observational data, adjusting for
@@ -684,19 +691,21 @@ df_ip <- data.frame(
 )
 df_ip$out <- rbinom(500, 1, plogis(-1 + 0.5 * df_ip$trt + 0.02 * df_ip$age))
 kk_iptw(df_ip, trt, out, covariates = c("age", "sex"))
-#> # A tibble: 2 × 7
-#>   estimand metric          estimate conf.low conf.high    p.value conf.level
-#>   <chr>    <chr>              <dbl>    <dbl>     <dbl>      <dbl>      <dbl>
-#> 1 ATE      Risk difference    0.203    0.117     0.288 0.00000368       0.95
-#> 2 ATE      Risk ratio         1.47     1.24      1.75  0.0000101        0.95
+#> # A tibble: 2 × 9
+#>   estimand metric       estimate std.error conf.low conf.high p.value conf.level se_method
+#>   <chr>    <chr>           <dbl>     <dbl>    <dbl>     <dbl>   <dbl>      <dbl> <chr>
+#> 1 ATE      Risk differ…    0.203    0.0438    0.117     0.288 3.85e-6       0.95 robust (…
+#> 2 ATE      Risk ratio      1.47     0.0879    1.24      1.75  1.05e-5       0.95 robust (…
 ```
 
 > **Interpretation.** After inverse-probability weighting to balance age
-> and sex, the *average treatment effect* is a risk difference of +0.097
-> (95% CI 0.010–0.183) and a risk ratio of 1.18 (1.02–1.37); both
-> exclude the null (p ≈ 0.03), so treatment raises the outcome
-> probability by ~10 percentage points. Confirm the weights achieved
-> balance by re-running `kk_smd` on the weighted sample.
+> and sex, the *average treatment effect* is a risk difference of +0.203
+> (95% CI 0.117–0.288) and a risk ratio of 1.47 (1.24–1.75); both
+> exclude the null (p \< 0.001), so treatment raises the outcome
+> probability by ~20 percentage points. Inspect
+> `attr(res, "diagnostics")` for weight tails and effective sample size,
+> and confirm covariate balance via weighted SMDs using
+> `attr(res, "weights")`.
 
 #### `kk_epi_stats(data, exposure, outcome)`
 
@@ -878,7 +887,7 @@ df_test %>% kk_diagnostic(gold_standard, pcr_test)
 #> # A tibble: 7 × 2
 #>   Metric      Value
 #>   <chr>       <dbl>
-#> 1 Sensitivity 0.95 
+#> 1 Sensitivity 0.95
 #> 2 Specificity 0.978
 #> 3 PPV         0.826
 #> 4 NPV         0.994
@@ -993,8 +1002,8 @@ df_cal <- data.frame(y = rbinom(500, 1, 0.3))
 df_cal$p <- plogis(qlogis(0.3) + 0.8 * df_cal$y + rnorm(500))
 kk_calibration(df_cal, y, p)
 #> # A tibble: 1 × 9
-#>   g_groups hl_chi2    df  p.value oe_ratio calib_slope calib_intercept method             
-#>      <dbl>   <dbl> <dbl>    <dbl>    <dbl>       <dbl>           <dbl> <chr>              
+#>   g_groups hl_chi2    df  p.value oe_ratio calib_slope calib_intercept method
+#>      <dbl>   <dbl> <dbl>    <dbl>    <dbl>       <dbl>           <dbl> <chr>
 #> 1       10    29.1     8 0.000301    0.851       0.716          -0.294 Hosmer-Lemeshow Ca…
 #> # ℹ 1 more variable: interpretation <chr>
 ```
@@ -1031,31 +1040,31 @@ kk_reclassification(df_reclass, cvd_event, p_baseline, p_updated, risk_threshold
 #>   metric                   estimate std.error conf.low conf.high   p.value
 #>   <chr>                       <dbl>     <dbl>    <dbl>     <dbl>     <dbl>
 #> 1 NRI_events_continuous       1        0.140     0.726     1.27   9.24e-13
-#> 2 NRI_nonevents_continuous    1        0.0709    0.861     1.14   0       
-#> 3 NRI_overall_continuous      2        0.157     1.69      2.31   0       
-#> 4 IDI                         0.179    0.0181    0.144     0.215  0       
-#> 5 NRI_categorical             1.13    NA        NA        NA     NA       
-#> 
+#> 2 NRI_nonevents_continuous    1        0.0709    0.861     1.14   0
+#> 3 NRI_overall_continuous      2        0.157     1.69      2.31   0
+#> 4 IDI                         0.179    0.0181    0.144     0.215  0
+#> 5 NRI_categorical             1.13    NA        NA        NA     NA
+#>
 #> $reclass_events
 #>    New
 #> Old  2  3
 #>   1 20  0
 #>   2  8 17
 #>   3  0  6
-#> 
+#>
 #> $reclass_nonevents
 #>    New
 #> Old  1  2
 #>   1 73  0
 #>   2 43 46
 #>   3  0 37
-#> 
+#>
 #> $n_events
 #> [1] 51
-#> 
+#>
 #> $n_nonevents
 #> [1] 199
-#> 
+#>
 #> attr(,"class")
 #> [1] "kk_reclassification" "list"
 ```
@@ -1085,10 +1094,10 @@ kk_decision_curve(df_cal, y, p, thresholds = seq(0.05, 0.5, by = 0.05))
 #>       <dbl> <chr>            <dbl>           <dbl>
 #> 1      0.05 Model            0.277           0.882
 #> 2      0.05 Treat all        0.278           0.885
-#> 3      0.05 Treat none       0               0    
+#> 3      0.05 Treat none       0               0
 #> 4      0.1  Model            0.238           0.757
 #> 5      0.1  Treat all        0.238           0.757
-#> 6      0.1  Treat none       0               0    
+#> 6      0.1  Treat none       0               0
 #> 7      0.15 Model            0.184           0.587
 #> 8      0.15 Treat all        0.193           0.614
 #> # ℹ 22 more rows
@@ -1194,16 +1203,16 @@ bootstrap CIs via `boot = TRUE`. Supersedes the deprecated
 ``` r
 kk_confusion_matrix(c(tp = 85, fp = 10, fn = 15, tn = 890))
 #> # A tibble: 21 × 7
-#>   metric            estimate   lower  upper ci_level ci_method                    note 
+#>   metric            estimate   lower  upper ci_level ci_method                    note
 #>   <chr>                <dbl>   <dbl>  <dbl>    <dbl> <chr>                        <chr>
-#> 1 prevalence          0.1    0.0821  0.120      0.95 exact binomial               <NA> 
-#> 2 accuracy            0.975  0.963   0.984      0.95 exact binomial               <NA> 
-#> 3 sensitivity (TPR)   0.85   0.765   0.914      0.95 exact binomial               <NA> 
-#> 4 specificity (TNR)   0.989  0.980   0.995      0.95 exact binomial               <NA> 
-#> 5 PPV (precision)     0.895  0.815   0.948      0.95 exact binomial               <NA> 
-#> 6 NPV                 0.983  0.973   0.991      0.95 exact binomial               <NA> 
-#> 7 FPR                 0.0111 0.00534 0.0203     0.95 complement of specificity CI <NA> 
-#> 8 FNR                 0.15   0.0865  0.235      0.95 complement of sensitivity CI <NA> 
+#> 1 prevalence          0.1    0.0821  0.120      0.95 exact binomial               <NA>
+#> 2 accuracy            0.975  0.963   0.984      0.95 exact binomial               <NA>
+#> 3 sensitivity (TPR)   0.85   0.765   0.914      0.95 exact binomial               <NA>
+#> 4 specificity (TNR)   0.989  0.980   0.995      0.95 exact binomial               <NA>
+#> 5 PPV (precision)     0.895  0.815   0.948      0.95 exact binomial               <NA>
+#> 6 NPV                 0.983  0.973   0.991      0.95 exact binomial               <NA>
+#> 7 FPR                 0.0111 0.00534 0.0203     0.95 complement of specificity CI <NA>
+#> 8 FNR                 0.15   0.0865  0.235      0.95 complement of sensitivity CI <NA>
 #> # ℹ 13 more rows
 ```
 
@@ -1223,16 +1232,16 @@ data**, applying a cutoff to numeric test results automatically.
 df_diag <- data.frame(truth = c(1, 0, 1, 0, 1, 0), test = c(1, 0, 0, 1, 1, 0))
 diagnostic_summary(df_diag, truth, test)
 #> # A tibble: 21 × 7
-#>   metric            estimate   lower upper ci_level ci_method                    note 
+#>   metric            estimate   lower upper ci_level ci_method                    note
 #>   <chr>                <dbl>   <dbl> <dbl>    <dbl> <chr>                        <chr>
-#> 1 prevalence           0.5   0.118   0.882     0.95 exact binomial               <NA> 
-#> 2 accuracy             0.667 0.223   0.957     0.95 exact binomial               <NA> 
-#> 3 sensitivity (TPR)    0.667 0.0943  0.992     0.95 exact binomial               <NA> 
-#> 4 specificity (TNR)    0.667 0.0943  0.992     0.95 exact binomial               <NA> 
-#> 5 PPV (precision)      0.667 0.0943  0.992     0.95 exact binomial               <NA> 
-#> 6 NPV                  0.667 0.0943  0.992     0.95 exact binomial               <NA> 
-#> 7 FPR                  0.333 0.00840 0.906     0.95 complement of specificity CI <NA> 
-#> 8 FNR                  0.333 0.00840 0.906     0.95 complement of sensitivity CI <NA> 
+#> 1 prevalence           0.5   0.118   0.882     0.95 exact binomial               <NA>
+#> 2 accuracy             0.667 0.223   0.957     0.95 exact binomial               <NA>
+#> 3 sensitivity (TPR)    0.667 0.0943  0.992     0.95 exact binomial               <NA>
+#> 4 specificity (TNR)    0.667 0.0943  0.992     0.95 exact binomial               <NA>
+#> 5 PPV (precision)      0.667 0.0943  0.992     0.95 exact binomial               <NA>
+#> 6 NPV                  0.667 0.0943  0.992     0.95 exact binomial               <NA>
+#> 7 FPR                  0.333 0.00840 0.906     0.95 complement of specificity CI <NA>
+#> 8 FNR                  0.333 0.00840 0.906     0.95 complement of sensitivity CI <NA>
 #> # ℹ 13 more rows
 ```
 
@@ -1349,7 +1358,7 @@ df_chi <- data.frame(species = species, biting = biting)
 kk_chisq_test(df_chi, species, biting)
 #> # A tibble: 1 × 7
 #>   method                        statistic    df p_value observed expected pairwise_results
-#>   <chr>                             <dbl> <int>   <dbl> <chr>    <chr>    <list>          
+#>   <chr>                             <dbl> <int>   <dbl> <chr>    <chr>    <list>
 #> 1 Chi-Square Test of Independe…         0     1       1 Gerbils… Gerbils… <chr [1]>
 ```
 
@@ -1401,12 +1410,12 @@ characteristics.
 kk_table1(cohort, by = "arm", variables = c("age", "bmi", "sex", "smoker"))
 #> # A tibble: 6 × 5
 #>   Characteristic N     `Control   N = 155`  `Treatment   N = 145` `p-value`
-#>   <chr>          <chr> <chr>                <chr>                 <chr>    
-#> 1 __age__        300   62.00 (54.00, 69.00) 61.00 (56.00, 69.00)  0.8      
-#> 2 __bmi__        300   26.90 (24.00, 30.10) 26.30 (24.20, 29.90)  0.6      
-#> 3 __sex__        300   <NA>                 <NA>                  0.4      
-#> 4 Female         <NA>  73 (47%)             75 (52%)              <NA>     
-#> 5 Male           <NA>  82 (53%)             70 (48%)              <NA>     
+#>   <chr>          <chr> <chr>                <chr>                 <chr>
+#> 1 __age__        300   62.00 (54.00, 69.00) 61.00 (56.00, 69.00)  0.8
+#> 2 __bmi__        300   26.90 (24.00, 30.10) 26.30 (24.20, 29.90)  0.6
+#> 3 __sex__        300   <NA>                 <NA>                  0.4
+#> 4 Female         <NA>  73 (47%)             75 (52%)              <NA>
+#> 5 Male           <NA>  82 (53%)             70 (48%)              <NA>
 #> 6 __smoker__     300   61 (39%)             42 (29%)              0.058
 ```
 
@@ -1446,9 +1455,9 @@ cohort |>
   kk_compare_groups_table(arm, c(sbp))
 #> # A tibble: 2 × 15
 #>   sex    Characteristic n_Total Total   n_Control Control n_Treatment Treatment Difference
-#>   <fct>  <chr>          <chr>   <chr>   <chr>     <chr>   <chr>       <chr>     <chr>     
-#> 1 Female sbp            148     135.68… 73        139.86… 75          131.60 (… 8.26      
-#> 2 Male   sbp            152     133.74… 82        138.68… 70          127.94 (… -10.74    
+#>   <fct>  <chr>          <chr>   <chr>   <chr>     <chr>   <chr>       <chr>     <chr>
+#> 1 Female sbp            148     135.68… 73        139.86… 75          131.60 (… 8.26
+#> 2 Male   sbp            152     133.74… 82        138.68… 70          127.94 (… -10.74
 #> # ℹ 6 more variables: ci_95 <chr>, p_value <chr>, Test <chr>, Statistic <chr>, df <chr>,
 #> #   effect_size <chr>
 ```
@@ -1469,9 +1478,9 @@ summary object (an alternative rendering to `kk_table1`).
 table1_summary(cohort, by = "arm", variables = c("age", "bmi", "sbp"))
 #> # A tibble: 3 × 5
 #>   Characteristic N     `Control   N = 155` `Treatment   N = 145` `p-value`
-#>   <chr>          <chr> <chr>               <chr>                 <chr>    
-#> 1 __age__        300   62 (54, 69)         61 (56, 69)           0.8      
-#> 2 __bmi__        300   26.9 (24.0, 30.1)   26.3 (24.2, 29.9)     0.6      
+#>   <chr>          <chr> <chr>               <chr>                 <chr>
+#> 1 __age__        300   62 (54, 69)         61 (56, 69)           0.8
+#> 2 __bmi__        300   26.9 (24.0, 30.1)   26.3 (24.2, 29.9)     0.6
 #> 3 __sbp__        300   140 (132, 146)      131 (123, 138)        <0.001
 ```
 
@@ -1492,7 +1501,7 @@ df_stay <- data.frame(
 df_stay %>% kk_median_test(days, ward)
 #> # A tibble: 1 × 8
 #>   method alternative statistic_name statistic    df p_value composite_median table_summary
-#>   <chr>  <chr>       <chr>              <dbl> <int>   <dbl>            <dbl> <chr>        
+#>   <chr>  <chr>       <chr>              <dbl> <int>   <dbl>            <dbl> <chr>
 #> 1 Media… two.sided   Chi-Square         0.536     2   0.765                5 Ward A: Abov…
 ```
 
@@ -1557,7 +1566,7 @@ df_noise <- data.frame(
 df_noise %>% kk_vdw_test(score, noise)
 #> # A tibble: 1 × 7
 #>   method   statistic    df p_value variance_normal_scores group_summaries pairwise_results
-#>   <chr>        <dbl> <int>   <dbl>                  <dbl> <chr>           <list>          
+#>   <chr>        <dbl> <int>   <dbl>                  <dbl> <chr>           <list>
 #> 1 van der…      8.51     2  0.0142                  0.709 Classical: n=5… <tibble [3 × 5]>
 ```
 
@@ -1573,8 +1582,11 @@ df_noise %>% kk_vdw_test(score, noise)
 
 #### `kk_runs_test(data, x, method)` / `kk_random_seq()`
 
-Wald-Wolfowitz runs test for categorical variables, or Wallis-Moore
-up-down runs test for quantitative serial randomness.
+Wald-Wolfowitz runs test for randomness of an observed categorical or
+binary sequence (or Wallis-Moore up-down runs test for quantitative
+serial randomness). Note that `kk_random_seq()` is an alias of
+`kk_runs_test()` — it tests an observed sequence rather than generating
+trial allocation schedules.
 
 - **Epidemiological Example**: Evaluating if successive
   healthcare-associated infection outbreaks in an ICU follow a random
@@ -1608,7 +1620,7 @@ admission_days <- c(1, 3, 2, 7, 5, 2, 4, 3, 1, 6, 7, 2, 5, 3)
 kk_frequency_test(admission_days)
 #> # A tibble: 1 × 8
 #>   method              alternative statistic_name statistic    df p_value observed expected
-#>   <chr>               <chr>       <chr>              <dbl> <dbl>   <dbl> <chr>    <chr>   
+#>   <chr>               <chr>       <chr>              <dbl> <dbl>   <dbl> <chr>    <chr>
 #> 1 Chi-Square Goodnes… two.sided   Chi-Square             2     6   0.920 1=2, 2=… 1=2, 2=…
 ```
 
@@ -1659,17 +1671,17 @@ check plots).
 regression_analysis(cohort, outcome = "event", predictors = c("age", "smoker", "arm"))
 #> # A tibble: 10 × 21
 #>    term   estimate std.error statistic  p.value conf.low conf.high model_type outcome_type
-#>    <chr>     <dbl>     <dbl>     <dbl>    <dbl>    <dbl>     <dbl> <chr>      <chr>       
-#>  1 (Inte…  0.00345    1.27      -4.45  8.44e- 6 0.000251    0.0377 univariate binary      
-#>  2 age     1.06       0.0189     2.86  4.25e- 3 1.02        1.10   univariate binary      
-#>  3 (Inte…  0.0765     0.277     -9.27  1.87e-20 0.0424      0.127  univariate binary      
-#>  4 smoke…  2.40       0.388      2.26  2.39e- 2 1.12        5.21   univariate binary      
-#>  5 (Inte…  0.131      0.251     -8.10  5.70e-16 0.0777      0.209  univariate binary      
-#>  6 armTr…  0.687      0.392     -0.959 3.38e- 1 0.311       1.47   univariate binary      
-#>  7 (Inte…  0.00274    1.30      -4.55  5.45e- 6 0.000188    0.0312 multivari… binary      
-#>  8 age     1.06       0.0189     2.87  4.14e- 3 1.02        1.10   multivari… binary      
-#>  9 smoke…  2.38       0.399      2.17  2.98e- 2 1.09        5.26   multivari… binary      
-#> 10 armTr…  0.741      0.405     -0.741 4.59e- 1 0.328       1.63   multivari… binary      
+#>    <chr>     <dbl>     <dbl>     <dbl>    <dbl>    <dbl>     <dbl> <chr>      <chr>
+#>  1 (Inte…  0.00345    1.27      -4.45  8.44e- 6 0.000251    0.0377 univariate binary
+#>  2 age     1.06       0.0189     2.86  4.25e- 3 1.02        1.10   univariate binary
+#>  3 (Inte…  0.0765     0.277     -9.27  1.87e-20 0.0424      0.127  univariate binary
+#>  4 smoke…  2.40       0.388      2.26  2.39e- 2 1.12        5.21   univariate binary
+#>  5 (Inte…  0.131      0.251     -8.10  5.70e-16 0.0777      0.209  univariate binary
+#>  6 armTr…  0.687      0.392     -0.959 3.38e- 1 0.311       1.47   univariate binary
+#>  7 (Inte…  0.00274    1.30      -4.55  5.45e- 6 0.000188    0.0312 multivari… binary
+#>  8 age     1.06       0.0189     2.87  4.14e- 3 1.02        1.10   multivari… binary
+#>  9 smoke…  2.38       0.399      2.17  2.98e- 2 1.09        5.26   multivari… binary
+#> 10 armTr…  0.741      0.405     -0.741 4.59e- 1 0.328       1.63   multivari… binary
 #> # ℹ 12 more variables: AIC <dbl>, BIC <dbl>, estimate_label <chr>, coef.type <chr>,
 #> #   percent_change <dbl>, percent_change_low <dbl>, percent_change_high <dbl>,
 #> #   pseudo_r_squared <dbl>, nagelkerke_r_squared <dbl>, model_p_value <dbl>,
@@ -1743,7 +1755,7 @@ emtrends(mod, ~ arm, var = "age")          # per-arm slope in age
 #>  arm       age.trend     SE  df lower.CL upper.CL
 #>  Control       0.488 0.0524 296    0.385    0.591
 #>  Treatment     0.488 0.0524 296    0.385    0.591
-#> 
+#>
 #> Confidence level used: 0.95
 ```
 
@@ -1771,8 +1783,8 @@ compare_proportions(df_prop)
 #> # A tibble: 3 × 8
 #>   gr1_clinic gr2_clinic prop_diff z_score  p_value ci_lower ci_upper adj_p_value
 #>   <chr>      <chr>          <dbl>   <dbl>    <dbl>    <dbl>    <dbl>       <dbl>
-#> 1 A          B              -0.2   -3.09  0.00199   -0.327   -0.0732    0.00397 
-#> 2 A          C               0.05   0.773 0.439     -0.0768   0.177     0.439   
+#> 1 A          B              -0.2   -3.09  0.00199   -0.327   -0.0732    0.00397
+#> 2 A          C               0.05   0.773 0.439     -0.0768   0.177     0.439
 #> 3 B          C               0.25   3.87  0.000108   0.123    0.377     0.000323
 ```
 
@@ -1865,16 +1877,16 @@ supply all but one parameter to solve for the missing one.
 
 ``` r
 power_proportions(n = 100, p1 = 0.5, p2 = 0.6)
-#> 
-#>      Two-sample comparison of proportions power calculation 
-#> 
+#>
+#>      Two-sample comparison of proportions power calculation
+#>
 #>               n = 100
 #>              p1 = 0.5
 #>              p2 = 0.6
 #>       sig.level = 0.05
 #>           power = 0.2941273
 #>     alternative = two.sided
-#> 
+#>
 #> NOTE: n is number in *each* group
 ```
 
@@ -1889,8 +1901,10 @@ power_proportions(n = 100, p1 = 0.5, p2 = 0.6)
 
 Estimates treatment effects for cluster-randomized trials on
 patient-level data with cluster-robust standard errors
-(`sandwich::vcovCL`), intra-cluster correlation ($ICC$), design effect
-($DEFF$), and effective sample size.
+(`sandwich::vcovCL`), within-arm intra-cluster correlation ($ICC$,
+removing the arm mean effect), cluster-size-adjusted design effect
+($DEFF$), and effective sample size. Supports factor, character,
+logical, and numeric treatment arms.
 
 - **Clinical Example**: Evaluating a clinic-level quality improvement
   trial where 20 clinics (10 intervention, 10 control) with 15 patients
@@ -1904,19 +1918,20 @@ df_cluster <- tibble::tibble(
   bp_reduction = rnorm(300, mean = 10 + rep(rep(c(1, 0), each = 10), each = 15) * 6 + rep(rnorm(20, 0, 2), each = 15), sd = 5)
 )
 kk_cluster_trial(df_cluster, bp_reduction, intervention, clinic_id)
-#> # A tibble: 1 × 13
+#> # A tibble: 1 × 14
 #>   n_clusters n_patients estimate se_unadjusted se_cluster conf.low conf.high  p.value
 #>        <int>      <int>    <dbl>         <dbl>      <dbl>    <dbl>     <dbl>    <dbl>
 #> 1         20        300     7.18         0.606       1.11     5.01      9.35 8.31e-11
-#> # ℹ 5 more variables: icc <dbl>, deff <dbl>, effective_n <dbl>, method <chr>,
-#> #   interpretation <chr>
+#> # ℹ 6 more variables: icc <dbl>, deff <dbl>, effective_n <dbl>, method <chr>,
+#> #   interpretation <chr>, contrast <chr>
 ```
 
-> **Interpretation.** Clinic-adjusted treatment effect = 6.43 mmHg blood
-> pressure reduction (Cluster-robust 95% CI: 4.88 to 7.97, p \< 0.001).
-> The intra-cluster correlation is $ICC = 0.123$ ($DEFF = 2.73$),
-> demonstrating why cluster-adjusted robust standard errors are
-> required.
+> **Interpretation.** Clinic-adjusted treatment effect = 7.18 mmHg blood
+> pressure reduction (Cluster-robust 95% CI: 5.01 to 9.35, p \< 0.001).
+> The within-arm intra-cluster correlation (estimated after removing the
+> treatment-arm mean) is $ICC = 0.175$ ($DEFF = 3.44$, effective
+> $N = 87$), demonstrating why cluster-adjusted robust standard errors
+> are required.
 
 #### `kk_crossover_trial(data, id, sequence, period1, period2)`
 
@@ -2042,7 +2057,7 @@ coefficients obtained from independent samples.
 kk_compare_independent_correlations(c(0.65, 0.40), c(50, 60))
 #> # A tibble: 1 × 8
 #>   method       alternative statistic_name statistic    df p_value common_r group_summaries
-#>   <chr>        <chr>       <chr>              <dbl> <int>   <dbl>    <dbl> <chr>          
+#>   <chr>        <chr>       <chr>              <dbl> <int>   <dbl>    <dbl> <chr>
 #> 1 Comparison … two.sided   Z                   1.78    NA  0.0743    0.525 1: r=0.650 (n=…
 ```
 
@@ -2145,12 +2160,12 @@ kk_coxph(lung, time, status, predictors = c("age", "sex", "ph.ecog"))
 #> # A tibble: 6 × 15
 #>   term    model_type    hazard_ratio conf.low conf.high std.error statistic p.value   ph_p
 #>   <chr>   <chr>                <dbl>    <dbl>     <dbl>     <dbl>     <dbl>   <dbl>  <dbl>
-#> 1 age     univariate           1.02     1.00      1.04    0.00920      2.03 4.19e-2 0.556 
+#> 1 age     univariate           1.02     1.00      1.04    0.00920      2.03 4.19e-2 0.556
 #> 2 sex     univariate           0.588    0.424     0.816   0.167       -3.18 1.49e-3 0.0906
-#> 3 ph.ecog univariate           1.61     1.29      2.01    0.113        4.20 2.69e-5 0.134 
-#> 4 age     multivariable        1.01     0.993     1.03    0.00927      1.19 2.32e-1 0.665 
-#> 5 sex     multivariable        0.575    0.414     0.799   0.168       -3.29 9.86e-4 0.129 
-#> 6 ph.ecog multivariable        1.59     1.27      1.99    0.114        4.08 4.45e-5 0.152 
+#> 3 ph.ecog univariate           1.61     1.29      2.01    0.113        4.20 2.69e-5 0.134
+#> 4 age     multivariable        1.01     0.993     1.03    0.00927      1.19 2.32e-1 0.665
+#> 5 sex     multivariable        0.575    0.414     0.799   0.168       -3.29 9.86e-4 0.129
+#> 6 ph.ecog multivariable        1.59     1.27      1.99    0.114        4.08 4.45e-5 0.152
 #> # ℹ 6 more variables: ph_global_p <dbl>, n <int>, n_events <dbl>, concordance <dbl>,
 #> #   AIC <dbl>, conf.level <dbl>
 ```
@@ -2176,8 +2191,8 @@ per-group observed/expected counts and the overall statistic.
 library(survival)
 kk_logrank(lung, time, status, sex)
 #> # A tibble: 2 × 9
-#>   group     n observed expected oe_ratio chisq    df p_value method  
-#>   <chr> <dbl>    <dbl>    <dbl>    <dbl> <dbl> <dbl>   <dbl> <chr>   
+#>   group     n observed expected oe_ratio chisq    df p_value method
+#>   <chr> <dbl>    <dbl>    <dbl>    <dbl> <dbl> <dbl>   <dbl> <chr>
 #> 1 1       138      112     91.6    1.22   10.3     1 0.00131 Log-rank
 #> 2 2        90       53     73.4    0.722  10.3     1 0.00131 Log-rank
 ```
@@ -2239,7 +2254,7 @@ df_cr %>% kk_cuminc(time, status, arm, cause = 1)
 #> # A tibble: 2 × 5
 #>   group  time   cif     se cause
 #>   <chr> <dbl> <dbl>  <dbl> <chr>
-#> 1 A      45.7 0.421 0.0670 1    
+#> 1 A      45.7 0.421 0.0670 1
 #> 2 B      52.4 0.572 0.0602 1
 ```
 
@@ -2271,7 +2286,7 @@ df_fg <- data.frame(
 kk_finegray(df_fg, time = "time", status = "status", predictors = c("age", "treatment"), cause = 1)
 #> # A tibble: 4 × 9
 #>   variable  term        subdist_hr conf_low conf_high std_error  z_stat p_value model_type
-#>   <chr>     <chr>            <dbl>    <dbl>     <dbl>     <dbl>   <dbl>   <dbl> <chr>     
+#>   <chr>     <chr>            <dbl>    <dbl>     <dbl>     <dbl>   <dbl>   <dbl> <chr>
 #> 1 age       age              0.996    0.973      1.02    0.0119 -0.354    0.724 Univariate
 #> 2 treatment treatmentD…      1.32     0.874      1.99    0.211   1.32     0.187 Univariate
 #> 3 age       age              0.999    0.975      1.02    0.0123 -0.0938   0.925 Multivari…
@@ -2397,8 +2412,8 @@ kk_time_series(df_ts) |> print(n = Inf)
 #> 11 Skewness                           -6.02e- 1
 #> 12 Kurtosis                            1.94e+ 0
 #> 13 CV (SD/Mean)                        1.45e- 1
-#> 14 Missing Count                       0       
-#> 15 Outlier Count                       0       
+#> 14 Missing Count                       0
+#> 15 Outlier Count                       0
 #> 16 Mean Abs Increase (Chain)           2.31e+ 0
 #> 17 Mean Growth Rate (Chain, Coeff)     1.02e+ 0
 #> 18 Mean Rate of Increase (Chain, %)    1.83e+ 0
@@ -2429,7 +2444,7 @@ kk_time_series(df_ts) |> print(n = Inf)
 #> 43 PACF Lag 1                          8.71e- 1
 #> 44 Ljung-Box p-value                   4.18e-10
 #> 45 Hurst Exponent                      7.30e- 1
-#> 46 GARCH Volatility                   NA       
+#> 46 GARCH Volatility                   NA
 #> 47 Shannon Entropy                     1.33e+ 0
 #> 48 Dominant Frequency                  4.17e- 2
 ```
@@ -2670,9 +2685,9 @@ pick the one you like, then make it the plotting default with
 ``` r
 pals <- kk_gen_palettes("#D62828", n = 6)
 names(pals)
-#>  [1] "sequential"          "monochromatic"       "tints"              
-#>  [4] "shades"              "analogous"           "complementary"      
-#>  [7] "split_complementary" "triadic"             "tetradic"           
+#>  [1] "sequential"          "monochromatic"       "tints"
+#>  [4] "shades"              "analogous"           "complementary"
+#>  [7] "split_complementary" "triadic"             "tetradic"
 #> [10] "spectral"
 pals$analogous
 #> [1] "#D6289C" "#D6286E" "#D6283F" "#D63F28" "#D66E28" "#D69C28"
@@ -2766,9 +2781,9 @@ common mild form. `kk_show_cvd()` draws the result as a swatch grid.
 kk_cvd(c("#D62828", "#003049", "#F77F00"), type = "deutan")
 #> # A tibble: 3 × 5
 #>   color   hex     vision severity simulated
-#>   <chr>   <chr>   <fct>     <dbl> <chr>    
-#> 1 #D62828 #D62828 deutan        1 #8C7D1F  
-#> 2 #003049 #003049 deutan        1 #1A2A49  
+#>   <chr>   <chr>   <fct>     <dbl> <chr>
+#> 1 #D62828 #D62828 deutan        1 #8C7D1F
+#> 2 #003049 #003049 deutan        1 #1A2A49
 #> 3 #F77F00 #F77F00 deutan        1 #C0AA00
 
 kk_show_cvd(c("#D62828", "#003049", "#F77F00"))
@@ -2797,10 +2812,10 @@ chk <- kk_pal_check(c("#D62828", "#003049", "#F77F00"), background = "#FFFFFF")
 chk |> filter(!distinct | !graphic)
 #> # A tibble: 4 × 8
 #>   color   vision  simulated contrast graphic nearest min_dist distinct
-#>   <chr>   <fct>   <chr>        <dbl> <lgl>   <chr>      <dbl> <lgl>   
-#> 1 #F77F00 normal  #F77F00       2.63 FALSE   #D62828    0.179 TRUE    
-#> 2 #F77F00 deutan  #C0AA00       2.33 FALSE   #D62828    0.155 TRUE    
-#> 3 #F77F00 tritan  #FF636C       2.90 FALSE   #D62828    0.120 TRUE    
+#>   <chr>   <fct>   <chr>        <dbl> <lgl>   <chr>      <dbl> <lgl>
+#> 1 #F77F00 normal  #F77F00       2.63 FALSE   #D62828    0.179 TRUE
+#> 2 #F77F00 deutan  #C0AA00       2.33 FALSE   #D62828    0.155 TRUE
+#> 3 #F77F00 tritan  #FF636C       2.90 FALSE   #D62828    0.120 TRUE
 #> 4 #F77F00 achroma #A0A0A0       2.63 FALSE   #D62828    0.162 TRUE
 ```
 
@@ -2859,16 +2874,16 @@ underlying OKLab/OKLCh coordinates and relative luminance.
 kk_contrast(c("#D62828", "#F77F00", "#003049"), background = "#FFFFFF")
 #> # A tibble: 3 × 8
 #>   color   background luminance contrast aa_text aa_large aaa_text graphic
-#>   <chr>   <chr>          <dbl>    <dbl> <lgl>   <lgl>    <lgl>    <lgl>  
-#> 1 #D62828 #FFFFFF       0.160      5.01 TRUE    TRUE     FALSE    TRUE   
-#> 2 #F77F00 #FFFFFF       0.350      2.63 FALSE   FALSE    FALSE    FALSE  
+#>   <chr>   <chr>          <dbl>    <dbl> <lgl>   <lgl>    <lgl>    <lgl>
+#> 1 #D62828 #FFFFFF       0.160      5.01 TRUE    TRUE     FALSE    TRUE
+#> 2 #F77F00 #FFFFFF       0.350      2.63 FALSE   FALSE    FALSE    FALSE
 #> 3 #003049 #FFFFFF       0.0259    13.8  TRUE    TRUE     TRUE     TRUE
 
 kk_color_convert(c("#D62828", "#003049", "#F77F00"))
 #> # A tibble: 3 × 11
 #>   color   hex       red green  blue  ok_l    ok_a    ok_b ok_chroma ok_hue luminance
 #>   <chr>   <chr>   <int> <int> <int> <dbl>   <dbl>   <dbl>     <dbl>  <dbl>     <dbl>
-#> 1 #D62828 #D62828   214    40    40 0.568  0.186   0.0948    0.208    27.1    0.160 
+#> 1 #D62828 #D62828   214    40    40 0.568  0.186   0.0948    0.208    27.1    0.160
 #> 2 #003049 #003049     0    48    73 0.294 -0.0343 -0.0559    0.0656  238.     0.0259
 #> 3 #F77F00 #F77F00   247   127     0 0.719  0.104   0.146     0.179    54.4    0.350
 ```
@@ -2925,9 +2940,9 @@ thousands separators).
 format_tibble(tibble::tibble(Value = c(10.567, 2.3, NA)))
 #> # A tibble: 3 × 2
 #>   Value Value_display
-#>   <dbl> <chr>        
-#> 1  10.6 10.57        
-#> 2   2.3 2.30         
+#>   <dbl> <chr>
+#> 1  10.6 10.57
+#> 2   2.3 2.30
 #> 3  NA   NA
 ```
 
@@ -2970,8 +2985,8 @@ ce <- data.frame(
 )
 kk_icer(ce, cost, effect, strategy)
 #> # A tibble: 3 × 7
-#>   strategy       cost effect inc_cost inc_effect  icer status  
-#>   <chr>         <dbl>  <dbl>    <dbl>      <dbl> <dbl> <chr>   
+#>   strategy       cost effect inc_cost inc_effect  icer status
+#>   <chr>         <dbl>  <dbl>    <dbl>      <dbl> <dbl> <chr>
 #> 1 Standard care  2000    3.5       NA       NA      NA frontier
 #> 2 Drug A         8000    5       6000        1.5  4000 frontier
 #> 3 Drug B        12000    5.5     4000        0.5  8000 frontier
@@ -2995,12 +3010,12 @@ strategy at each.
 kk_nmb(ce, cost, effect, wtp = c(20000, 50000), strategy = strategy)
 #> # A tibble: 6 × 7
 #>   strategy        wtp  cost effect    nmb   nhb optimal
-#>   <chr>         <dbl> <dbl>  <dbl>  <dbl> <dbl> <lgl>  
-#> 1 Standard care 20000  2000    3.5  68000  3.4  FALSE  
-#> 2 Drug A        20000  8000    5    92000  4.6  FALSE  
-#> 3 Drug B        20000 12000    5.5  98000  4.9  TRUE   
-#> 4 Standard care 50000  2000    3.5 173000  3.46 FALSE  
-#> 5 Drug A        50000  8000    5   242000  4.84 FALSE  
+#>   <chr>         <dbl> <dbl>  <dbl>  <dbl> <dbl> <lgl>
+#> 1 Standard care 20000  2000    3.5  68000  3.4  FALSE
+#> 2 Drug A        20000  8000    5    92000  4.6  FALSE
+#> 3 Drug B        20000 12000    5.5  98000  4.9  TRUE
+#> 4 Standard care 50000  2000    3.5 173000  3.46 FALSE
+#> 5 Drug A        50000  8000    5   242000  4.84 FALSE
 #> 6 Drug B        50000 12000    5.5 263000  5.26 TRUE
 ```
 
@@ -3026,14 +3041,14 @@ psa <- do.call(rbind, lapply(1:200, function(i) data.frame(
 kk_ceac(psa, sim, strategy, cost, effect, wtp = seq(0, 60000, 20000))
 #> # A tibble: 8 × 4
 #>   strategy   wtp prob_ce on_frontier
-#>   <chr>    <dbl>   <dbl> <lgl>      
-#> 1 A            0    0.95 TRUE       
-#> 2 B            0    0.05 FALSE      
-#> 3 A        20000    0.27 FALSE      
-#> 4 B        20000    0.73 TRUE       
-#> 5 A        40000    0.18 FALSE      
-#> 6 B        40000    0.82 TRUE       
-#> 7 A        60000    0.15 FALSE      
+#>   <chr>    <dbl>   <dbl> <lgl>
+#> 1 A            0    0.95 TRUE
+#> 2 B            0    0.05 FALSE
+#> 3 A        20000    0.27 FALSE
+#> 4 B        20000    0.73 TRUE
+#> 5 A        40000    0.18 FALSE
+#> 6 B        40000    0.82 TRUE
+#> 7 A        60000    0.15 FALSE
 #> 8 B        60000    0.85 TRUE
 ```
 
@@ -3179,7 +3194,7 @@ head(sir[c("time", "S", "I", "R", "incidence")], 3)
 #> # A tibble: 3 × 5
 #>    time     S     I     R incidence
 #>   <int> <dbl> <dbl> <dbl>     <dbl>
-#> 1     0  999   1    0         0    
+#> 1     0  999   1    0         0
 #> 2     1  998.  1.35 0.233     0.582
 #> 3     2  998.  1.82 0.548     0.785
 ```
@@ -3201,7 +3216,7 @@ the **final attack rate** (`"final_size"`).
 kk_r0("growth", r = 0.15, gamma = 0.2)
 #> # A tibble: 1 × 2
 #>      R0 method
-#>   <dbl> <chr> 
+#>   <dbl> <chr>
 #> 1  1.75 growth
 ```
 
@@ -3346,9 +3361,9 @@ kk_gsf(seir_I, theta = c(beta = 0.6, gamma = 0.2), times = obs_times)[c(1, 60, 9
 #> # A tibble: 4 × 3
 #>    time   beta gamma
 #>   <int>  <dbl> <dbl>
-#> 1     0 0      0    
+#> 1     0 0      0
 #> 2    59 0.0462 0.544
-#> 3    89 0.873  1.04 
+#> 3    89 0.873  1.04
 #> 4   120 1.000  1.000
 ```
 
@@ -3455,8 +3470,8 @@ fit$models
 #> # A tibble: 5 × 5
 #>   model             resid_dev resid_df    AIC lrt_p_vs_drift
 #>   <chr>                 <dbl>    <int>  <dbl>          <dbl>
-#> 1 Age                 14242.        99 15175.         NA    
-#> 2 Age-drift              64.9       98   999.         NA    
+#> 1 Age                 14242.        99 15175.         NA
+#> 2 Age-drift              64.9       98   999.         NA
 #> 3 Age-Cohort             57.4       80  1028.          0.985
 #> 4 Age-Period             61.9       90  1012.          0.937
 #> 5 Age-Period-Cohort      49.9       72  1036.          0.847
@@ -3614,13 +3629,13 @@ res_sg$overall
 res_sg$dynamic
 #> # A tibble: 7 × 8
 #>   rel_time estimate std.error conf.low conf.high   p.value conf.level period
-#>      <dbl>    <dbl>     <dbl>    <dbl>     <dbl>     <dbl>      <dbl> <chr> 
-#> 1       -4   0.0145    0.0844   -0.151    0.180  8.63e-  1       0.95 pre   
-#> 2       -3  -0.0506    0.0726   -0.193    0.0917 4.86e-  1       0.95 pre   
-#> 3       -2  -0.0325    0.0474   -0.125    0.0604 4.93e-  1       0.95 pre   
-#> 4        0   1.54      0.0962    1.35     1.73   1.01e- 57       0.95 post  
-#> 5        1   3.09      0.102     2.89     3.29   1.61e-202       0.95 post  
-#> 6        2   4.58      0.186     4.22     4.95   6.62e-134       0.95 post  
+#>      <dbl>    <dbl>     <dbl>    <dbl>     <dbl>     <dbl>      <dbl> <chr>
+#> 1       -4   0.0145    0.0844   -0.151    0.180  8.63e-  1       0.95 pre
+#> 2       -3  -0.0506    0.0726   -0.193    0.0917 4.86e-  1       0.95 pre
+#> 3       -2  -0.0325    0.0474   -0.125    0.0604 4.93e-  1       0.95 pre
+#> 4        0   1.54      0.0962    1.35     1.73   1.01e- 57       0.95 post
+#> 5        1   3.09      0.102     2.89     3.29   1.61e-202       0.95 post
+#> 6        2   4.58      0.186     4.22     4.95   6.62e-134       0.95 post
 #> 7        3   6.23      0.158     5.92     6.54   0               0.95 post
 res_sg$group
 #> # A tibble: 2 × 8
@@ -3677,7 +3692,7 @@ attr(res_its, "diagnostics")
 #> # A tibble: 2 × 4
 #>   test          statistic    df p.value
 #>   <chr>             <dbl> <dbl>   <dbl>
-#> 1 Durbin-Watson      2.22    NA  NA    
+#> 1 Durbin-Watson      2.22    NA  NA
 #> 2 Ljung-Box         14.6     10   0.146
 ```
 
@@ -3800,7 +3815,7 @@ attr(res_iv, "diagnostics")
 #>   test                                 statistic    df   p.value
 #>   <chr>                                    <dbl> <int>     <dbl>
 #> 1 First-stage F (excluded instruments)    137.       1  1.18e-31
-#> 2 Sargan over-identification               NA        0 NA       
+#> 2 Sargan over-identification               NA        0 NA
 #> 3 Wu-Hausman endogeneity                    3.08  1197  2.14e- 3
 ```
 
@@ -3844,16 +3859,16 @@ head(attr(res_sc, "weights"), 4)
 #> # A tibble: 4 × 2
 #>   unit     weight
 #>   <chr>     <dbl>
-#> 1 region11 0.236 
-#> 2 region12 0.183 
-#> 3 region3  0.175 
+#> 1 region11 0.236
+#> 2 region12 0.183
+#> 3 region3  0.175
 #> 4 region9  0.0966
 tail(attr(res_sc, "path"), 3)
 #> # A tibble: 3 × 5
 #>    time observed synthetic   gap period
-#>   <int>    <dbl>     <dbl> <dbl> <chr> 
-#> 1    18     10.8      12.6 -1.79 post  
-#> 2    19     11.0      12.8 -1.83 post  
+#>   <int>    <dbl>     <dbl> <dbl> <chr>
+#> 1    18     10.8      12.6 -1.79 post
+#> 2    19     11.0      12.8 -1.83 post
 #> 3    20     11.1      12.9 -1.81 post
 ```
 
@@ -3921,9 +3936,9 @@ pg <- kk_periodogram(pn$series, rate, month, calendar = c(12, 6), n_sim = 300)
 pg[, c("period", "model_period", "amplitude", "peak", "R_SR", "p_value", "in_model")]
 #> # A tibble: 3 × 7
 #>   period model_period amplitude    peak  R_SR p_value in_model
-#>    <dbl>        <dbl>     <dbl>   <dbl> <dbl>   <dbl> <lgl>   
-#> 1  12.0          12        9.16  0.0516 44.2  0.00332 TRUE    
-#> 2   5.99          6        2.97  3.02   11.2  0.00332 TRUE    
+#>    <dbl>        <dbl>     <dbl>   <dbl> <dbl>   <dbl> <lgl>
+#> 1  12.0          12        9.16  0.0516 44.2  0.00332 TRUE
+#> 2   5.99          6        2.97  3.02   11.2  0.00332 TRUE
 #> 3  47.5          47.5      1.41 30.8     4.81 0.332   FALSE
 kk_plot_periodogram(pg)
 ```
@@ -3968,10 +3983,10 @@ cc <- kk_cosinor_compare(nu, temp, time, stage)
 cc
 #> # A tibble: 4 × 6
 #>   test      statistic    df  p_value test_type                    method
-#>   <chr>         <dbl> <dbl>    <dbl> <chr>                        <chr> 
-#> 1 mesor          3.30     1 8.07e- 2 one-way ANOVA of unit MESORs units 
-#> 2 rhythm        38.6      2 2.29e- 8 Wilks' lambda (MANOVA)       units 
-#> 3 amplitude      7.34     1 6.73e- 3 Wald, delta method           units 
+#>   <chr>         <dbl> <dbl>    <dbl> <chr>                        <chr>
+#> 1 mesor          3.30     1 8.07e- 2 one-way ANOVA of unit MESORs units
+#> 2 rhythm        38.6      2 2.29e- 8 Wilks' lambda (MANOVA)       units
+#> 3 amplitude      7.34     1 6.73e- 3 Wald, delta method           units
 #> 4 acrophase    100.       1 1.32e-23 Wald, delta method           units
 attr(cc, "differences")[, c("group", "amplitude_diff", "acrophase_shift",
                             "acrophase_shift_low", "acrophase_shift_high")]
@@ -4057,10 +4072,10 @@ fa
 #>   * Values differ by 'stage' (day shifts: 36.66; evening shifts: 36.62; p = 0.042).
 #>   * The peak of the daily rhythm shifts between the stages of 'stage' (evening shifts: 3.2 h relative to the first stage; p < 0.001).
 #>   * The rhythm amplitude differs between the stages of 'stage' (evening shifts: -0.07 °C; p = 0.007).
-#> 
+#>
 #> Not established (does not mean absent):
 #>   - No significant trend was found.
-#> 
+#>
 #> Automatic decisions:
 #>   > Sampling is irregular: the sinusoids are fitted at the actual times, but the AR(1) surrogates assume equal correlation between neighbouring measurements, so the red-noise test is approximate.
 #>   > Period 24.14 replaced by the calendar period 24 (within the resolution 1/664).

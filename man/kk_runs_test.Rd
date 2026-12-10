@@ -84,3 +84,7 @@ df <- data.frame(val = milk_dispensed)
 kk_runs_test(df, val, method = "up_down")
 
 }
+\seealso{
+\code{\link[=kk_random_seq]{kk_random_seq()}} (alias), \code{\link[=kk_frequency_test]{kk_frequency_test()}}, \code{\link[=kk_mssd_test]{kk_mssd_test()}},
+\code{\link[=kk_nof1_schedule]{kk_nof1_schedule()}} (for generating randomised block trial schedules)
+}

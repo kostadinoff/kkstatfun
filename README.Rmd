@@ -30,7 +30,7 @@ suppressWarnings(suppressMessages(
 # kkstatfun
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18936019.svg)](https://doi.org/10.5281/zenodo.18936019)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/kostadinoff/kkstatfun/releases)
+[![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)](https://github.com/kostadinoff/kkstatfun/releases)
 
 **R Statistical Analysis Toolkit for Medical and Epidemiology**
 
@@ -179,7 +179,7 @@ kk_case_crossover(df_crossover, patient_id, event, exertion)
 
 #### `kk_paf(data, outcome, exposure, covariates)`
 
-Calculates crude and model-adjusted Population Attributable Fraction (PAF), Attributable Fraction in Exposed ($\text{AF}_{\text{exp}}$), and Population Attributable Risk ($\text{PAR}$). Uses Bruzzi's model-based standardization and Miettinen's formula via logistic regression for adjusted estimates with bootstrap confidence intervals.
+Calculates crude and model-adjusted Population Attributable Fraction (PAF), Attributable Fraction in Exposed ($\text{AF}_{\text{exp}}$), and Population Attributable Risk ($\text{PAR}$). Uses Bruzzi's model-based standardization and Miettinen's adjusted-RR formula (via modified Poisson regression, avoiding odds-ratio inflation on common outcomes) with non-parametric percentile bootstrap confidence intervals.
 
 *   **Epidemiological Example**: Estimating the population attributable fraction of smoking on disease risk adjusted for age and BMI confounding.
 ```{r ex-paf}
@@ -194,13 +194,13 @@ kk_paf(df_paf, outcome = disease, exposure = smoking, covariates = c("age", "bmi
 ```
 
 > **Interpretation.** The function returns a 5-row summary table comparing crude and model-adjusted attributable risk metrics:
-> - **Crude PAF**: $\text{PAF} = -16.2\%$ ($95\%\text{ CI: } -93.2\%\text{ to } 30.0\%$).
-> - **AF in Exposed**: $\text{AF}_{\text{exp}} = -55.8\%$ ($95\%\text{ CI: } 0.0\%\text{ to } 6.2\%$).
-> - **PAR (Population Attributable Risk)**: $\text{PAR} = -0.045$ absolute risk difference ($95\%\text{ CI: } -0.107\text{ to } 0.017$).
-> - **Adjusted PAF (Bruzzi)**: Model-standardized $\text{PAF}_{\text{adj}} = -15.9\%$ ($95\%\text{ CI: } -4.2\%\text{ to } 13.4\%$) controlling for age and BMI.
-> - **Adjusted PAF (Miettinen)**: $\text{PAF}_{\text{adj}} = -23.7\%$ ($95\%\text{ CI: } -47.1\%\text{ to } 4.9\%$).
+> - **Crude PAF**: $\text{PAF} = -16.2\%$ ($95\%\text{ CI: } -35.1\%\text{ to } -0.01\%$).
+> - **AF in Exposed**: $\text{AF}_{\text{exp}} = -55.8\%$ ($95\%\text{ CI: } -159.0\%\text{ to } 6.2\%$).
+> - **PAR (Population Attributable Risk)**: $\text{PAR} = -0.045$ absolute risk difference ($95\%\text{ CI: } -0.093\text{ to } 0.004$).
+> - **Adjusted PAF (Bruzzi)**: Model-standardized $\text{PAF}_{\text{adj}} = -15.9\%$ ($95\%\text{ CI: } -32.0\%\text{ to } 4.1\%$) controlling for age and BMI.
+> - **Adjusted PAF (Miettinen)**: Adjusted-RR $\text{PAF}_{\text{adj}} = -16.1\%$ ($95\%\text{ CI: } -33.1\%\text{ to } 4.1\%$) via modified Poisson regression (avoiding odds-ratio inflation on common outcomes).
 >
-> In simulated data where exposure happens to be slightly less prevalent among cases by chance, the attributable fractions are negative. In observational studies with a true harmful risk factor ($\text{OR} > 1$), Bruzzi's model-standardization isolates the true proportion of population cases attributable to exposure after eliminating confounding by age and BMI.
+> In simulated data where exposure happens to be slightly less prevalent among cases by chance, the attributable fractions are negative and the bootstrap confidence intervals bracket the point estimates. In observational studies with a true harmful risk factor ($\text{RR} > 1$) and calibrated population risk predictions, Bruzzi's model standardization and Miettinen's adjusted-RR formula isolate the proportion of population cases attributable to exposure after controlling for age and BMI.
 
 #### `kk_trend_test(data, exposure_level, outcome)` / `prop_trend_test()`
 
@@ -360,7 +360,7 @@ df_bal %>% kk_smd(arm, variables = c("age", "smoker"))
 
 #### `kk_iptw(data, treatment, outcome, covariates)`
 
-Estimates a **propensity score**, forms **inverse-probability-of-treatment weights** (ATE or ATT, optionally stabilized), and returns the weighted **risk difference and risk ratio** with robust CIs. Use `kk_smd` on the weighted sample to confirm the covariates are balanced.
+Estimates a **propensity score**, forms **inverse-probability-of-treatment weights** (ATE or ATT, optionally stabilized), and returns the weighted **risk difference and risk ratio** (binary outcomes) or **mean difference** (continuous outcomes) with HC2 sandwich or two-stage bootstrap CIs (`se_method = "bootstrap"`), plus weight and positivity diagnostics in `attr(res, "diagnostics")`. Use `kk_smd` for pre-weighting balance and weighted SMDs with `attr(res, "weights")` to confirm post-weighting balance.
 
 *   **Epidemiological Example**: Estimating the causal effect of a treatment on a binary outcome from observational data, adjusting for confounding by age and sex via IPTW.
 ```{r ex-12}
@@ -373,7 +373,7 @@ df_ip$out <- rbinom(500, 1, plogis(-1 + 0.5 * df_ip$trt + 0.02 * df_ip$age))
 kk_iptw(df_ip, trt, out, covariates = c("age", "sex"))
 ```
 
-> **Interpretation.** After inverse-probability weighting to balance age and sex, the *average treatment effect* is a risk difference of +0.097 (95% CI 0.010–0.183) and a risk ratio of 1.18 (1.02–1.37); both exclude the null (p ≈ 0.03), so treatment raises the outcome probability by ~10 percentage points. Confirm the weights achieved balance by re-running `kk_smd` on the weighted sample.
+> **Interpretation.** After inverse-probability weighting to balance age and sex, the *average treatment effect* is a risk difference of +0.203 (95% CI 0.117–0.288) and a risk ratio of 1.47 (1.24–1.75); both exclude the null (p < 0.001), so treatment raises the outcome probability by ~20 percentage points. Inspect `attr(res, "diagnostics")` for weight tails and effective sample size, and confirm covariate balance via weighted SMDs using `attr(res, "weights")`.
 
 #### `kk_epi_stats(data, exposure, outcome)`
 
@@ -803,7 +803,7 @@ df_noise %>% kk_vdw_test(score, noise)
 ### 4. Sequence Randomness & Serial Independence
 
 #### `kk_runs_test(data, x, method)` / `kk_random_seq()`
-Wald-Wolfowitz runs test for categorical variables, or Wallis-Moore up-down runs test for quantitative serial randomness.
+Wald-Wolfowitz runs test for randomness of an observed categorical or binary sequence (or Wallis-Moore up-down runs test for quantitative serial randomness). Note that `kk_random_seq()` is an alias of `kk_runs_test()` — it tests an observed sequence rather than generating trial allocation schedules.
 
 *   **Epidemiological Example**: Evaluating if successive healthcare-associated infection outbreaks in an ICU follow a random temporal sequence.
 
@@ -945,7 +945,7 @@ power_proportions(n = 100, p1 = 0.5, p2 = 0.6)
 
 #### `kk_cluster_trial(data, outcome, treatment, cluster)`
 
-Estimates treatment effects for cluster-randomized trials on patient-level data with cluster-robust standard errors (`sandwich::vcovCL`), intra-cluster correlation ($ICC$), design effect ($DEFF$), and effective sample size.
+Estimates treatment effects for cluster-randomized trials on patient-level data with cluster-robust standard errors (`sandwich::vcovCL`), within-arm intra-cluster correlation ($ICC$, removing the arm mean effect), cluster-size-adjusted design effect ($DEFF$), and effective sample size. Supports factor, character, logical, and numeric treatment arms.
 
 *   **Clinical Example**: Evaluating a clinic-level quality improvement trial where 20 clinics (10 intervention, 10 control) with 15 patients per clinic are randomized.
 ```{r ex-cluster-trial}
@@ -958,7 +958,7 @@ df_cluster <- tibble::tibble(
 kk_cluster_trial(df_cluster, bp_reduction, intervention, clinic_id)
 ```
 
-> **Interpretation.** Clinic-adjusted treatment effect = 6.43 mmHg blood pressure reduction (Cluster-robust 95% CI: 4.88 to 7.97, p < 0.001). The intra-cluster correlation is $ICC = 0.123$ ($DEFF = 2.73$), demonstrating why cluster-adjusted robust standard errors are required.
+> **Interpretation.** Clinic-adjusted treatment effect = 7.18 mmHg blood pressure reduction (Cluster-robust 95% CI: 5.01 to 9.35, p < 0.001). The within-arm intra-cluster correlation (estimated after removing the treatment-arm mean) is $ICC = 0.175$ ($DEFF = 3.44$, effective $N = 87$), demonstrating why cluster-adjusted robust standard errors are required.
 
 #### `kk_crossover_trial(data, id, sequence, period1, period2)`
 

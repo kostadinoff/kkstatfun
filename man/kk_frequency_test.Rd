@@ -64,3 +64,6 @@ digits <- c(8,9,3,7,2,3,0,2,3,1,4,7,8,5,6,2,0,9,6,8,7,5,3,0,7,8,9,6,3,5,9,9,8,4,
 kk_frequency_test(digits)
 
 }
+\seealso{
+\code{\link[=kk_runs_test]{kk_runs_test()}}, \code{\link[=kk_mssd_test]{kk_mssd_test()}}
+}

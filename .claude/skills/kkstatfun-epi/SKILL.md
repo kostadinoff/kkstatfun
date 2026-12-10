@@ -89,7 +89,7 @@ often older, and the failure is either a confusing `could not find function` mid
 — worse, pre-1.0.0 — a silently **pooled** estimate where you expected a stratified one.
 Pin it:
 ```r
-stopifnot(packageVersion("kkstatfun") >= "1.3.0")   # ">= 1.4.0" if the script uses the cycles/rhythms tier
+stopifnot(packageVersion("kkstatfun") >= "1.4.1")   # 1.4.1+: fixed kk_paf, kk_cluster_trial, expanded kk_iptw
 ```
 
 **The package is the user's own and changes often — assume the installed copy may be
@@ -254,6 +254,8 @@ All are verified fixed; do **not** write workarounds for them:
 - `kk_reri(model_or_data, exp1, exp2, outcome)` — additive interaction (RERI, AP, S).
 - `kk_nnt(estimate, ...)` — NNT/NNH with ARR/RRR.
 - `kk_trend_test(data, dose, outcome)` / `prop_trend_test()` — Cochran-Armitage trend.
+- `kk_paf(data, outcome, exposure, covariates=)` — crude PAF/AF_exp/PAR + confounder-adjusted Bruzzi (model-standardized, preserving supplied `glm` formula/link) and Miettinen (using modified-Poisson adjusted RR, or exposed-standardized RR under interactions/fallback, not OR; fixed in 1.4.1) PAF with percentile bootstrap CIs.
+- `kk_cluster_trial(data, outcome, treatment, cluster, reference=)` — cluster-RCT effect with cluster-robust sandwich SEs, within-arm ICC (invariant to additive arm shifts on continuous outcomes; fixed in 1.4.1), unequal-cluster-size planning DEFF, effective N, and factor/character/logical/numeric arm support.
 - `kk_sensitivity_analysis(...)` — E-value / unmeasured-confounding sensitivity.
 
 ### Rates, standardization, APC & count/rate regression
@@ -302,7 +304,7 @@ All are verified fixed; do **not** write workarounds for them:
 - `kk_cuminc(data, time, status, group, cause)` — competing-risks CIF + Gray's test.
 
 ### Causal inference / confounding control
-- `kk_iptw(data, treatment, outcome, covariates)` — propensity scores + IPTW effect.
+- `kk_iptw(data, treatment, outcome, covariates, estimand=, se_method=)` — propensity scores + IPTW effect for **binary** (RD, RR) or **continuous** (mean difference) outcomes (1.4.1+); `se_method = "robust"` (HC2 with HC0 fallback, default) or `"bootstrap"` (two-stage refit propagating propensity-score uncertainty); weight & positivity summary on ungrouped calls in `attr(x, "diagnostics")` (`min_weight`, `mean_weight`, `max_weight`, `p99_weight`, Kish `ess`/`ess_pct`, `positivity_ok`) and row alignment in `attr(x, "row_index")`. (Check pre-weighting balance with `kk_smd()`; compute weighted SMDs directly with `attr(x, "weights")`.)
 - `kk_smd(data, treatment, variables)` / `kk_balance_table()` — standardized mean differences (balance).
 - `kk_tmle(data, outcome, treatment, covariates)` — targeted maximum likelihood ATE (doubly robust).
 - `kk_causal_mediation(data, exposure, mediator, outcome, confounders=)` — natural direct/indirect effects with bootstrap CIs.
@@ -364,7 +366,7 @@ One series measured over time (glucose sensor, temperature, BP diary, monthly ad
 
 ### Correlations, randomness, time series, misc
 - `kk_fullcorplot()`, `kk_compare_independent_correlations()`, `kk_compare_dependent_correlations()`.
-- `kk_runs_test()` (`kk_random_seq` alias), `kk_frequency_test()`, `kk_mssd_test()`, `kk_butler_ks()` — sequence randomness / serial independence / symmetry.
+- `kk_runs_test()` (`kk_random_seq` alias — Wald-Wolfowitz runs test on an *observed* sequence, not a trial allocation generator; use `kk_nof1_schedule()` for N-of-1 block schedules), `kk_frequency_test()`, `kk_mssd_test()`, `kk_butler_ks()` — sequence randomness / serial independence / symmetry.
 - `kk_time_series()` / `time_series_analysis()`, `kk_time_metrics()` — surveillance time series.
 - `kk_summary()` / `comprehensive_summary()` — rich descriptive stats (group_by aware).
 - `extract_egn_info()` / `extract_age_from_egn()` — Bulgarian EGN → DOB, sex, age, region.
@@ -445,5 +447,5 @@ Fine for a 2-colour figure using navy vs one other; for 3+ categories prefer
   returned but `attr(x, "gray_test")` is absent. Remember each R version has its own
   library — install into the R that runs the analysis.
 - As of 1.0.0 the package passes `R CMD check` with 0 errors and 0 warnings, and every one
-  of its exported functions (170 as of 1.4.0) is covered by the test suite. If a `kk_*` call
+  of its exported functions (170 as of 1.4.1) is covered by the test suite. If a `kk_*` call
   errors, the first hypothesis should be a stale installed build, not a package bug.

@@ -43,3 +43,6 @@ milk <- c(1.90, 1.99, 2.00, 1.78, 1.77, 1.76, 1.98, 1.90, 1.65, 1.76,
 kk_mssd_test(milk)
 
 }
+\seealso{
+\code{\link[=kk_runs_test]{kk_runs_test()}}, \code{\link[=kk_frequency_test]{kk_frequency_test()}}
+}

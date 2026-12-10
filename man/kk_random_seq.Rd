@@ -2,7 +2,7 @@
 % Please edit documentation in R/randomness.R
 \name{kk_random_seq}
 \alias{kk_random_seq}
-\title{Alias for kk_runs_test}
+\title{Wald-Wolfowitz Runs Test for Randomness of an Observed Sequence}
 \usage{
 kk_random_seq(
   data,
@@ -44,8 +44,34 @@ Defaults to \code{TRUE}.}
 \item{conf.level}{Confidence level for the interval (default: 0.95).}
 }
 \value{
-A tibble with runs test results.
+A tibble with runs test results (identical to \code{\link[=kk_runs_test]{kk_runs_test()}}).
 }
 \description{
-Direct alias for \code{\link{kk_runs_test}} to check sequence randomness.
+Direct alias for \code{\link[=kk_runs_test]{kk_runs_test()}} that applies the
+Wald-Wolfowitz runs test (or Wallis-Moore up-down runs test) to assess
+whether an \strong{already observed} binary, categorical, or numeric sequence
+appears randomly ordered.
+
+\strong{Note:} \code{kk_random_seq()} is a \emph{randomness test} on observed data -- it
+does \strong{not} generate random treatment allocation sequences for clinical
+trials.
+}
+\details{
+Use \code{kk_random_seq()} (or its primary name \code{\link[=kk_runs_test]{kk_runs_test()}}) to test an
+observed sequence of binary labels, categories, or thresholded numeric
+measurements for non-random clustering (too few runs) or systematic
+alternation (too many runs). It is not a trial randomisation generator: to
+generate a block-randomised N-of-1 allocation schedule, see
+\code{\link[=kk_nof1_schedule]{kk_nof1_schedule()}}; to analyse cluster-randomised or crossover trials, see
+\code{\link[=kk_cluster_trial]{kk_cluster_trial()}} and \code{\link[=kk_crossover_trial]{kk_crossover_trial()}}.
+}
+\examples{
+# Test whether an observed binary sequence is consistent with random ordering
+obs_seq <- c("A", "A", "B", "A", "B", "B", "A", "B", "A", "A", "B", "B")
+kk_random_seq(obs_seq)
+
+}
+\seealso{
+\code{\link[=kk_runs_test]{kk_runs_test()}}, \code{\link[=kk_frequency_test]{kk_frequency_test()}}, \code{\link[=kk_mssd_test]{kk_mssd_test()}},
+\code{\link[=kk_nof1_schedule]{kk_nof1_schedule()}}, \code{\link[=kk_cluster_trial]{kk_cluster_trial()}}, \code{\link[=kk_crossover_trial]{kk_crossover_trial()}}
 }

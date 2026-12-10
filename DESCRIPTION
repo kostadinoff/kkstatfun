@@ -1,6 +1,6 @@
 Package: kkstatfun
 Title: R Statistical Analysis Toolkit for Medical and Epidemiology
-Version: 1.4.0
+Version: 1.4.1
 Authors@R:
     person("Kostadin", "Kostadinov", role = c("aut", "cre"),
            email = "drkostadinkostadinov@gmail.com")
@@ -75,4 +75,4 @@ Suggests:
     rmarkdown,
     roxygen2
 VignetteBuilder: knitr
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

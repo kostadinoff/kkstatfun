@@ -14,57 +14,144 @@ kk_paf(
 )
 }
 \arguments{
-\item{data}{A data frame containing the variables, or a fitted \code{glm} object (binomial family).}
+\item{data}{A data frame containing the variables, or a fitted \code{glm}
+object (binomial or quasibinomial family, without non-unit prior weights or
+offsets).}
 
-\item{outcome}{Name of the binary outcome variable (0/1 or factor). Omit if \code{data} is a \code{glm} object.}
+\item{outcome}{Name of the binary outcome variable (bare name or string;
+0/1, logical, or two-level factor/character). Omit if \code{data} is a
+\code{glm} object.}
 
-\item{exposure}{Name of the binary exposure variable (0/1 or factor). Omit if \code{data} is a \code{glm} object.}
+\item{exposure}{Name of the binary exposure variable (bare name or string;
+0/1, logical, or two-level factor/character). Omit if \code{data} is a
+\code{glm} object (defaults to the first predictor in the model).}
 
-\item{covariates}{Optional character vector of covariate names for adjusted PAF via logistic regression.}
+\item{covariates}{Optional character vector of covariate names for adjusted
+PAF estimation. Ignored when \code{data} is a fitted \code{glm} object (all
+non-exposure predictors in the model are treated as covariates).}
 
 \item{conf_level}{Confidence level for confidence intervals (default 0.95).}
 
-\item{n_boot}{Number of bootstrap iterations for adjusted PAF confidence intervals (default 500).}
+\item{n_boot}{Number of non-parametric bootstrap resamples for adjusted PAF
+confidence intervals (default 200; set to 0 to skip bootstrapping). Must be
+a finite non-negative integer.}
 }
 \value{
 A tidy \code{tibble} with columns:
 \describe{
-\item{metric}{Name of the metric (e.g., "PAF (Adjusted - Bruzzi)", "PAF (Adjusted - Miettinen)", "PAF (Crude)", "AF (Exposed)", "PAR")}
-\item{estimate}{Point estimate (as a proportion or rate difference)}
-\item{conf_low}{Lower confidence limit}
-\item{conf_high}{Upper confidence limit}
-\item{method}{Calculation method used}
+\item{metric}{Name of the metric (\code{"PAF (Crude)"}, \code{"AF (Exposed)"},
+\code{"PAR (Population Attributable Risk)"}, and when covariates are
+present, \code{"PAF (Adjusted - Bruzzi)"} and
+\code{"PAF (Adjusted - Miettinen)"}).}
+\item{estimate}{Point estimate (proportion for PAF and AF; absolute risk
+difference for PAR).}
+\item{conf_low}{Lower confidence limit.}
+\item{conf_high}{Upper confidence limit.}
+\item{method}{Calculation method used.}
 }
+When adjusted estimates are bootstrapped (\code{n_boot > 0}) on ungrouped
+data, \code{attr(res, "boot_valid")} records the number of finite
+bootstrap draws retained for \code{bruzzi} and \code{miettinen}.
 }
 \description{
 Calculates crude and model-adjusted Population Attributable Fraction (PAF),
-Attributable Fraction in the Exposed (AF_exp), and Population Attributable Risk (PAR).
-Supports raw data input (unadjusted & adjusted via logistic regression) or a fitted \code{glm} object.
-Uses Miettinen's and Bruzzi's model-standardization methods for adjusted PAF with confidence intervals.
+Attributable Fraction in the Exposed (\eqn{\mathrm{AF}_{\mathrm{exp}}}), and
+Population Attributable Risk (PAR). Accepts either individual-level data
+(unadjusted and covariate-adjusted) or a fitted binomial \code{glm} object.
 }
 \details{
-Adjusted PAF is estimated using both Bruzzi's model-based standardization method
-(Bruzzi et al., 1985) and Miettinen's adjusted formula (Miettinen, 1974):
-\deqn{PAF_{adj} = \frac{p_{cases|exp} \cdot (OR_{adj} - 1)}{OR_{adj}}}
-Bootstrap resampling (BCa / percentile) is used to construct robust non-parametric confidence intervals for adjusted estimates.
+\strong{Crude (unadjusted) PAF and Levin's formula.} Without confounding,
+\deqn{\mathrm{PAF}_{\mathrm{crude}} = \frac{R_{\mathrm{pop}} - R_0}{R_{\mathrm{pop}}} = \frac{P(E)(RR - 1)}{1 + P(E)(RR - 1)},}
+which is Levin's formula. Under confounding, plugging an adjusted risk ratio
+into Levin's formula is biased because it combines a conditional risk ratio
+with the marginal exposure prevalence (Mansournia & Altman, 2018). Confidence
+intervals for crude PAF use the log-scale delta-method variance of
+\eqn{\ln(1 - \mathrm{PAF})} (Walter, 1975; Greenland, 1987); confidence
+intervals for PAR use a first-order multinomial delta-method variance. At
+boundary tables, \code{a = 0} with \eqn{R_0 > 0} leaves
+\eqn{\mathrm{AF}_{\mathrm{exp}}} undefined, \code{c = 0} with observed cases
+yields crude PAF and \eqn{\mathrm{AF}_{\mathrm{exp}}} equal to 1 with
+unavailable log-scale intervals, and the PAR delta interval can degenerate.
+
+\strong{Miettinen's adjusted PAF.} When a common adjusted risk ratio
+\eqn{RR_{\mathrm{adj}}} holds across confounder strata, Miettinen (1974)
+showed that
+\deqn{\mathrm{PAF}_{\mathrm{Miettinen}} = P(E = 1 \mid D = 1)\,\frac{RR_{\mathrm{adj}} - 1}{RR_{\mathrm{adj}}}.}
+Crucially, this identity requires an adjusted \strong{risk ratio}, not an adjusted
+odds ratio: substituting a logistic-regression odds ratio exaggerates
+departure from the null whenever the outcome is not rare (inflating PAF for
+harmful exposures and making PAF overly negative for protective exposures).
+For main-effects models, \code{kk_paf()} estimates \eqn{RR_{\mathrm{adj}}}
+via modified Poisson regression (log-link Poisson GLM; Zou, 2004). When the
+supplied \code{glm} includes exposure-by-covariate interactions (effect
+modification) or when the log-link Poisson model fails, \code{kk_paf()}
+computes the \strong{exposed-standardized risk ratio} (standardized to the
+covariate distribution among the exposed, \eqn{E = 1}) from the binomial
+model, which preserves Miettinen's exact identity under effect modification
+(Miettinen, 1974), and emits a warning stating the reason.
+
+\strong{Bruzzi's model-standardized adjusted PAF.} Averaging the
+counterfactual-to-observed predicted risk ratio across observed cases gives
+\deqn{\mathrm{PAF}_{\mathrm{Bruzzi}} = 1 - \frac{1}{N_{\mathrm{cases}}} \sum_{i:\, D_i = 1} \frac{\hat{P}(D = 1 \mid E = 0, C_i)}{\hat{P}(D = 1 \mid E = E_i, C_i)}.}
+When \code{data} is a fitted binomial \code{glm}, \code{kk_paf()} preserves
+the supplied model, link function, and formula directly for point
+predictions and bootstrap refits. Because predictions are probabilities from
+the fitted risk model rather than odds, this estimator handles both rare and
+common outcomes as well as effect modification in cohort or cross-sectional
+samples with calibrated population risk predictions. Note that Bruzzi et al.
+(1985) originally formulated the case-control version using rare-disease odds
+ratio approximations; in case-control samples, uncalibrated logistic
+probabilities do not directly estimate population risks without sampling
+weights. A causal removal interpretation of any PAF further requires
+exchangeability (no unmeasured confounding), positivity, and consistency.
+
+Confidence intervals for both adjusted PAF estimators are computed by
+non-parametric percentile bootstrap resampling of the analysis rows, refitting
+the underlying model(s) in every replicate.
 }
 \examples{
 set.seed(123)
+n <- 400
+conf <- rbinom(n, 1, 0.4)
+smoking <- rbinom(n, 1, ifelse(conf == 1, 0.65, 0.25))
+risk <- pmin(0.95, 0.10 * (2 ^ smoking) * (1.8 ^ conf))
 dat <- data.frame(
-  disease = rbinom(200, 1, 0.25),
-  smoking = rbinom(200, 1, 0.4),
-  age = rnorm(200, 50, 10),
-  bmi = rnorm(200, 26, 4)
+  disease = rbinom(n, 1, risk),
+  smoking = smoking,
+  age_high = conf
 )
-# Crude and adjusted PAF
-kk_paf(dat, outcome = "disease", exposure = "smoking", covariates = c("age", "bmi"), n_boot = 100)
 
-# From fitted logistic model directly
-fit <- glm(disease ~ smoking + age + bmi, data = dat, family = binomial)
-kk_paf(fit, exposure = "smoking", n_boot = 100)
+# Crude and confounder-adjusted PAF (Bruzzi and Miettinen with adjusted RR)
+kk_paf(dat, outcome = disease, exposure = smoking, covariates = "age_high", n_boot = 50)
+
+# From a fitted binomial glm directly
+fit <- glm(disease ~ smoking + age_high, data = dat, family = binomial)
+kk_paf(fit, exposure = "smoking", n_boot = 50)
 }
 \references{
-Bruzzi P, Green SB, Byar DP, Brinton LA, Schairer C (1985). Estimating the population attributable risk for multiple risk factors using case-control data. \emph{Am J Epidemiol}, 122(5):904-914.
-Miettinen OS (1974). Proportion of disease attributable to the exposure. \emph{Am J Epidemiol}, 99(5):325-332.
-Rothman KJ, Greenland S, Lash TL (2008). \emph{Modern Epidemiology}, 3rd Edition. Lippincott Williams & Wilkins.
+Mansournia MA, Altman DG (2018). Population attributable fraction.
+\emph{BMJ}, 360:k757. \doi{10.1136/bmj.k757}
+
+Bruzzi P, Green SB, Byar DP, Brinton LA, Schairer C (1985). Estimating the
+population attributable risk for multiple risk factors using case-control
+data. \emph{Am J Epidemiol}, 122(5):904-914.
+\doi{10.1093/oxfordjournals.aje.a114174}
+
+Miettinen OS (1974). Proportion of disease caused or prevented by a given
+exposure, trait or intervention. \emph{Am J Epidemiol}, 99(5):325-332.
+\doi{10.1093/oxfordjournals.aje.a121617}
+
+Zou G (2004). A modified Poisson regression approach to prospective studies
+with binary data. \emph{Am J Epidemiol}, 159(7):702-706.
+\doi{10.1093/aje/kwh090}
+
+Walter SD (1975). The distribution of Levin's measure of attributable risk.
+\emph{Biometrika}, 62(2):371-374. \doi{10.1093/biomet/62.2.371}
+
+Greenland S (1987). Variance estimators for attributable fraction estimates
+consistent in both large strata and sparse data. \emph{Stat Med},
+6(6):701-708. \doi{10.1002/sim.4780060607}
+}
+\seealso{
+\code{\link[=kk_twobytwo]{kk_twobytwo()}}, \code{\link[=kk_rr_reg]{kk_rr_reg()}}, \code{\link[=kk_iptw]{kk_iptw()}}
 }

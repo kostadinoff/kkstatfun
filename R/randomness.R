@@ -42,6 +42,9 @@
 #'     \item \code{tie_action}: (Only for \code{"up_down"}) The tie-handling action applied.
 #'   }
 #'
+#' @seealso [kk_random_seq()] (alias), [kk_frequency_test()], [kk_mssd_test()],
+#'   [kk_nof1_schedule()] (for generating randomised block trial schedules)
+#'
 #' @examples
 #' # Single-Sample Runs Test (Wald-Wolfowitz) - binary data
 #' coin_tosses <- c("H", "H", "H", "T", "T", "T", "H", "H", "T", "T",
@@ -271,13 +274,37 @@ kk_runs_test <- function(data, x = NULL,
   }
 }
 
-#' Alias for kk_runs_test
+#' Wald-Wolfowitz Runs Test for Randomness of an Observed Sequence
 #'
-#' @description Direct alias for \code{\link{kk_runs_test}} to check sequence randomness.
+#' @description Direct alias for [kk_runs_test()] that applies the
+#'   Wald-Wolfowitz runs test (or Wallis-Moore up-down runs test) to assess
+#'   whether an **already observed** binary, categorical, or numeric sequence
+#'   appears randomly ordered.
+#'
+#'   **Note:** `kk_random_seq()` is a *randomness test* on observed data -- it
+#'   does **not** generate random treatment allocation sequences for clinical
+#'   trials.
+#'
+#' @details
+#' Use `kk_random_seq()` (or its primary name [kk_runs_test()]) to test an
+#' observed sequence of binary labels, categories, or thresholded numeric
+#' measurements for non-random clustering (too few runs) or systematic
+#' alternation (too many runs). It is not a trial randomisation generator: to
+#' generate a block-randomised N-of-1 allocation schedule, see
+#' [kk_nof1_schedule()]; to analyse cluster-randomised or crossover trials, see
+#' [kk_cluster_trial()] and [kk_crossover_trial()].
 #'
 #' @inheritParams kk_runs_test
 #'
-#' @return A tibble with runs test results.
+#' @return A tibble with runs test results (identical to [kk_runs_test()]).
+#'
+#' @seealso [kk_runs_test()], [kk_frequency_test()], [kk_mssd_test()],
+#'   [kk_nof1_schedule()], [kk_cluster_trial()], [kk_crossover_trial()]
+#'
+#' @examples
+#' # Test whether an observed binary sequence is consistent with random ordering
+#' obs_seq <- c("A", "A", "B", "A", "B", "B", "A", "B", "A", "A", "B", "B")
+#' kk_random_seq(obs_seq)
 #'
 #' @export
 kk_random_seq <- kk_runs_test
@@ -314,6 +341,8 @@ kk_random_seq <- kk_runs_test
 #'     \item \code{observed}: Observed frequencies of categories formatted as a string.
 #'     \item \code{expected}: Expected frequencies of categories formatted as a string.
 #'   }
+#'
+#' @seealso [kk_runs_test()], [kk_mssd_test()]
 #'
 #' @examples
 #' # Binary sequence frequency test (Example from temp.md: Heads=21, Tails=9, N=30)
@@ -517,6 +546,8 @@ kk_frequency_test <- function(data, x = NULL, p = NULL,
 #'     \item \code{z_statistic}: The large sample normal Z-statistic.
 #'     \item \code{p_value}: The p-value of the test.
 #'   }
+#'
+#' @seealso [kk_runs_test()], [kk_frequency_test()]
 #'
 #' @examples
 #' # Example from temp.md (N=21 continuous observations)

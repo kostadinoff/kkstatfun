@@ -1,3 +1,94 @@
+# kkstatfun 1.4.1
+
+Methodological fixes, expanded outcome and variance support, and sharpened
+documentation prompted by cross-checking package functions against the *BMJ*
+Statistics Notes (Altman, Bland, Kerry, Mansournia).
+
+## Bug fixes
+
+* **`kk_paf()` — Bruzzi bootstrap ratio direction and fitted `glm` fidelity:**
+  The bootstrap loop previously resampled `1 - mean(p_orig / p_unexp)` instead
+  of `1 - mean(p_unexp / p_orig)`, inverting the ratio relative to the point
+  estimate so bootstrap confidence intervals could exclude the point estimate.
+  Both the point estimate and every bootstrap resample now evaluate the exact
+  same Bruzzi estimand `1 - mean(p_unexp / p_orig)`. Supplied binomial `glm`
+  objects are now preserved verbatim (including link function, interactions, and
+  transformed covariates) for point predictions and bootstrap refits, while
+  explicitly rejecting unsupported non-unit prior weights or offsets.
+* **`kk_paf()` — Miettinen adjusted PAF uses adjusted RR (not OR):**
+  Miettinen's formula (`P(E = 1 | D = 1) * (RR_adj - 1) / RR_adj`) requires an
+  adjusted risk ratio; plugging in a logistic-regression odds ratio exaggerates
+  departure from the null whenever the outcome is not rare (inflating PAF for
+  harmful exposures; Mansournia & Altman, 2018, `doi:10.1136/bmj.k757`).
+  `kk_paf()` now estimates the adjusted risk ratio via modified Poisson
+  regression (Zou, 2004, `doi:10.1093/aje/kwh090`), falling back with a
+  reason-specific warning to the **exposed-standardized risk ratio**
+  (standardized to the covariate distribution among the exposed, preserving
+  Miettinen's exact identity under effect modification; Miettinen, 1974,
+  `doi:10.1093/oxfordjournals.aje.a121617`) if exposure interacts with
+  covariates or if the Poisson model fails. Also fixed integer overflow in
+  large-cohort crude PAF CIs, updated crude PAF/PAR delta-method SEs (Walter,
+  1975; Greenland, 1987), and removed artificial zero-clamping on negative
+  `AF (Exposed)` confidence intervals.
+* **`kk_cluster_trial()` — within-arm ICC and planning DEFF:** Previously
+  computed ICC from a one-way ANOVA on cluster alone, counting the treatment
+  effect as between-cluster variance and inflating ICC and DEFF whenever a real
+  treatment effect was present. ICC is now estimated from an arm-adjusted ANOVA
+  (`y ~ factor(arm) + factor(cluster)`) with the exact rank-aware projection
+  `m0` for both nested unequal-size and crossed designs (strictly invariant to
+  additive treatment shifts on continuous outcomes; observed-scale moment
+  estimate on binary 0/1 outcomes), paired with the Eldridge, Ashby & Kerry
+  (2006, `doi:10.1093/ije/dyl129`) planning design effect
+  `DEFF = 1 + (sum(m_j^2) / N - 1) * ICC` (Bland & Kerry, 1997,
+  `doi:10.1136/bmj.315.7108.600`; Kerry & Bland, 1998,
+  `doi:10.1136/bmj.316.7130.549`, `doi:10.1136/bmj.316.7142.1455`). Nested
+  designs now require at least 2 clusters per arm.
+* **`kk_cluster_trial()` — treatment-arm label handling:** Previously coerced
+  `treatment` via `== 1 | == TRUE`, causing `subscript out of bounds` on
+  character or factor labels such as `"Control"`/`"Intervention"`. Now cleanly
+  accepts two-level factors, two-level character vectors, logicals, and
+  two-value numeric vectors (with optional explicit `reference =` override),
+  validates that exactly two arms are present, and appends `contrast`
+  (`"<treated> vs <reference>"`) after existing columns to preserve positional
+  compatibility. Note for legacy callers: numeric `c(1, 2)` treatment codes now
+  treat the smaller value (`1`) as reference and `2` as treated (1.4.0 treated
+  `1` as treated); pass `reference = 2` to keep the older sign.
+
+## Improvements
+
+* **`kk_iptw()` — continuous outcomes, two-stage bootstrap, and diagnostics:**
+  * Supports **continuous numeric outcomes** (returning the weighted mean
+    difference via stabilized IPTW linear regression) alongside binary outcomes
+    (direct weighted arm risks for risk difference and risk ratio, explicitly
+    withholding unidentified log-RR inference at zero-event boundaries while
+    retaining all valid RD bootstrap draws), plus an optional `outcome_type`
+    override.
+  * Adds `se_method = c("robust", "bootstrap")` and `n_boot = 200`. The default
+    `"robust"` uses leverage-adjusted HC2 sandwich SEs, falling back to HC0
+    with an explicit `"robust (HC0)"` label when any observation leverage
+    reaches 1; `"bootstrap"` refits both the propensity-score model and the
+    weighted outcome model in every resample to propagate propensity-score
+    estimation uncertainty (Mansournia & Altman, 2016, `doi:10.1136/bmj.i189`;
+    Reifeis & Hudgens, 2022, `doi:10.1093/aje/kwac014`).
+  * Adds `attr(res, "diagnostics")` (`min_weight`, `mean_weight`, `max_weight`,
+    `p99_weight`, Kish `ess`/`ess_pct`, `ps_min`, `ps_max`, `n_extreme_ps`,
+    `positivity_ok`), `attr(res, "row_index")`, and (for bootstrap)
+    `attr(res, "boot_valid")` on ungrouped calls, while preserving named
+    propensity scores and separating propensity-model fitting issues from
+    practical positivity warnings (`[0.01, 0.99]`).
+  * Handles missing values cleanly on complete cases and rejects `treatment` or
+    `outcome` appearing inside `covariates`.
+
+## Documentation
+
+* **`kk_random_seq()`:** Sharpened `@title`, `@description`, `@details`,
+  `@seealso`, and runnable `@examples` so it is unmistakably documented as a
+  **Wald-Wolfowitz runs test for randomness of an observed sequence** (alias of
+  `kk_runs_test()`), not a clinical-trial allocation generator (cross-referencing
+  `kk_nof1_schedule()`, `kk_cluster_trial()`, and `kk_crossover_trial()`).
+* Expanded roxygen documentation and literature citations with DOIs across
+  `kk_paf()`, `kk_cluster_trial()`, and `kk_iptw()`.
+
 # kkstatfun 1.4.0
 
 ## Cycles, rhythms and events in biomedical time series

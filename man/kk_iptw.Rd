@@ -11,42 +11,162 @@ kk_iptw(
   covariates,
   estimand = c("ATE", "ATT"),
   stabilize = TRUE,
-  conf.level = 0.95
+  conf.level = 0.95,
+  se_method = c("robust", "bootstrap"),
+  n_boot = 200,
+  outcome_type = c("auto", "binary", "continuous")
 )
 }
 \arguments{
 \item{data}{Data frame.}
 
-\item{treatment}{Binary treatment column (bare name or string); coerced to 0/1.}
+\item{treatment}{Binary treatment column (bare name or string); accepts 0/1
+numeric, logical, or two-level factor/character (first level = control,
+second level = treated).}
 
-\item{outcome}{Binary outcome column (bare name or string); coerced to 0/1.}
+\item{outcome}{Outcome column (bare name or string). Binary outcomes (0/1
+numeric, logical, or two-level factor/character) yield weighted risk
+difference and risk ratio; continuous numeric outcomes yield the weighted
+mean difference.}
 
-\item{covariates}{Character vector of covariate names for the propensity model.}
+\item{covariates}{Character vector of covariate names for the propensity
+score logistic model. Must not include \code{treatment} or \code{outcome}.}
 
-\item{estimand}{Target estimand: "ATE" (default) or "ATT".}
+\item{estimand}{Target causal estimand: \code{"ATE"} (average treatment effect in
+the whole population, default) or \code{"ATT"} (average treatment effect among
+the treated).}
 
-\item{stabilize}{Use stabilized weights (default TRUE).}
+\item{stabilize}{Use stabilized weights for ATE (default \code{TRUE}). Ignored for
+ATT, where treated units receive weight 1 and control units receive
+\eqn{\hat{e}(X) / \{1 - \hat{e}(X)\}}.}
 
-\item{conf.level}{Confidence level (default 0.95).}
+\item{conf.level}{Confidence level (default \code{0.95}).}
+
+\item{se_method}{Variance estimation method: \code{"robust"} (default, HC2
+sandwich standard errors treating weights as fixed, falling back to HC0
+with an explicit \code{"robust (HC0)"} label when any observation leverage
+reaches 1) or \code{"bootstrap"} (non-parametric percentile bootstrap that
+refits both the propensity-score model and the weighted outcome model in
+every replicate to propagate propensity-score estimation uncertainty).}
+
+\item{n_boot}{Number of bootstrap resamples when \code{se_method = "bootstrap"}
+(default \code{200}, minimum \code{20}, must be a finite whole number). Ignored when
+\code{se_method = "robust"}.}
+
+\item{outcome_type}{Outcome scale: \code{"auto"} (default: detects 0/1 numeric,
+logical, and two-level factor/character as \code{"binary"}, other numeric as
+\code{"continuous"}), or explicitly \code{"binary"} / \code{"continuous"} to disambiguate
+edge cases such as an all-zero numeric outcome.}
 }
 \value{
-A tibble with the weighted risk difference and risk ratio (with robust
-confidence intervals), carrying the fitted weights and propensity scores as
-the attributes \code{weights} and \code{propensity}.
+A tibble with columns \code{estimand}, \code{metric}, \code{estimate}, \code{std.error}
+(on the analysis scale: difference scale for Risk/Mean difference, log
+scale for Risk ratio), \code{conf.low}, \code{conf.high}, \code{p.value}, \code{conf.level},
+and \code{se_method}. On ungrouped calls (grouped \code{dplyr::group_by()} input
+returns the stacked per-group tibble without pooled attributes), the
+returned tibble carries the following attributes:
+\describe{
+\item{weights}{Numeric vector of IPTW weights for the complete-case rows.}
+\item{propensity}{Named numeric vector of estimated propensity scores.}
+\item{row_index}{Integer vector of row positions in \code{data} retained after
+complete-case filtering, aligning \code{weights} and \code{propensity} back to
+\code{data}.}
+\item{diagnostics}{A three-row tibble (\code{Overall}, \code{Treated}, \code{Control})
+summarizing \code{n}, \code{min_weight}, \code{mean_weight}, \code{max_weight},
+\code{p99_weight}, Kish effective sample size (\code{ess} and \code{ess_pct}),
+\code{ps_min}, \code{ps_max}, \code{n_extreme_ps} (propensity scores below 0.01 or
+above 0.99), and \code{positivity_ok}.}
+\item{boot_valid}{(Only when \code{se_method = "bootstrap"}) Named integer
+vector recording the number of finite bootstrap replicates retained
+per metric.}
+}
 }
 \description{
 Estimates a propensity score from the supplied covariates,
 constructs inverse-probability-of-treatment weights (ATE or ATT, optionally
-stabilized), and returns the weighted treatment effect on a binary outcome.
-Pair with \code{kk_smd} to check covariate balance before and after weighting.
+stabilized), and estimates the weighted marginal treatment effect for
+either a \strong{binary} outcome (risk difference and risk ratio) or a
+\strong{continuous} outcome (mean difference). Use \code{\link[=kk_smd]{kk_smd()}} to assess
+pre-weighting balance and compute weighted standardized mean differences
+with \code{attr(res, "weights")} (aligned via \code{attr(res, "row_index")}) to verify
+post-weighting balance.
+}
+\details{
+\strong{Estimands and weights.} Let \eqn{\hat{e}_i = \hat{P}(A = 1 \mid L_i)} be
+the estimated propensity score from a logistic model on \code{covariates}.
+\itemize{
+\item \strong{ATE (stabilized, default):}
+\eqn{w_i = \hat{p}_A / \hat{e}_i} if \eqn{A_i = 1}, and
+\eqn{(1 - \hat{p}_A) / (1 - \hat{e}_i)} if \eqn{A_i = 0}, where
+\eqn{\hat{p}_A = \bar{A}}. For this saturated binary-treatment Hajek
+contrast (\code{y ~ a}), multiplying weights by a constant within each arm
+leaves the point estimate and its sampling variance unchanged while
+centering the ATE weights near 1 for diagnostics and downstream models
+(Mansournia & Altman, 2016).
+\item \strong{ATT:} \eqn{w_i = 1} for treated units (\eqn{A_i = 1}) and
+\eqn{\hat{e}_i / (1 - \hat{e}_i)} for control units (\eqn{A_i = 0}).
+}
+
+\strong{Boundary binary outcomes.} Weighted arm risks \eqn{\hat{p}_1} and
+\eqn{\hat{p}_0} are computed directly from the weighted arm means. The risk
+difference \eqn{\hat{p}_1 - \hat{p}_0} remains well-defined even when one
+arm has zero events (and every such bootstrap replicate is retained for RD).
+When either arm has zero weighted risk, the log risk ratio is unidentified;
+\code{kk_iptw()} reports the boundary ratio (\code{0}, \code{Inf}, or \code{NA}) and withholds
+log-RR standard error, interval, and p-value (\code{NA}) with a warning.
+
+\strong{Variance estimation.} Fixed-weight sandwich standard errors
+(\code{se_method = "robust"}, using leverage-adjusted HC2 from \code{sandwich::vcovHC}
+and falling back to HC0 if any leverage reaches 1) ignore uncertainty from
+estimating the propensity score. For ATE with a correctly specified
+propensity model, fixed-weight sandwich SEs are typically mildly
+conservative; for ATT they can be either conservative or anti-conservative
+(Reifeis & Hudgens, 2022). Set \code{se_method = "bootstrap"} to refit both the
+propensity-score model and the weighted outcome model in every resample and
+obtain percentile confidence intervals. Bootstrap p-values are two-sided
+normal-reference Wald p-values computed from the bootstrap SD
+(\code{2 * pnorm(-abs(est / boot_se))}), so near the null they can occasionally
+differ slightly from percentile CI inclusion.
+
+\strong{Diagnostics and positivity.} Inspect \code{attr(res, "diagnostics")} before
+interpreting the effect estimate: stabilized ATE weights should have a mean
+near 1, no extreme tail, and high effective sample size (ESS). Propensity
+scores outside \verb{[0.01, 0.99]} trigger a practical positivity warning; model
+non-convergence or numerical separation triggers a separate fitting warning.
+Causal interpretation requires exchangeability (no unmeasured confounding),
+positivity, consistency, and a correctly specified propensity model.
 }
 \examples{
+set.seed(65)
 df <- data.frame(
-  trt = rbinom(500, 1, 0.5),
-  age = rnorm(500, 50, 10),
-  sex = rbinom(500, 1, 0.5)
+  age = rnorm(400, 50, 10),
+  sex = rbinom(400, 1, 0.5)
 )
-df$out <- rbinom(500, 1, plogis(-1 + 0.5 * df$trt + 0.02 * df$age))
-kk_iptw(df, trt, out, covariates = c("age", "sex"))
+df$trt <- rbinom(400, 1, plogis(-0.5 + 0.04 * (df$age - 50) + 0.5 * df$sex))
+df$out_bin <- rbinom(400, 1, plogis(-1 + 0.5 * df$trt + 0.03 * (df$age - 50)))
+df$out_cont <- 120 - 5 * df$trt + 0.4 * df$age + rnorm(400, 0, 8)
 
+# Binary outcome (risk difference and risk ratio) + weight diagnostics
+res_bin <- kk_iptw(df, trt, out_bin, covariates = c("age", "sex"))
+res_bin
+attr(res_bin, "diagnostics")
+
+# Continuous outcome (weighted mean difference)
+kk_iptw(df, trt, out_cont, covariates = c("age", "sex"))
+
+# Two-stage bootstrap refitting both propensity and outcome models
+kk_iptw(df, trt, out_cont, covariates = c("age", "sex"),
+        se_method = "bootstrap", n_boot = 50)
+
+}
+\references{
+Mansournia MA, Altman DG (2016). Inverse probability weighting.
+\emph{BMJ}, 352:i189. \doi{10.1136/bmj.i189}
+
+Reifeis SA, Hudgens MG (2022). On variance of the treatment effect in the
+treated when estimated by inverse probability weighting.
+\emph{Am J Epidemiol}, 191(6):1092-1097. \doi{10.1093/aje/kwac014}
+}
+\seealso{
+\code{\link[=kk_smd]{kk_smd()}}, \code{\link[=kk_tmle]{kk_tmle()}}, \code{\link[=kk_paf]{kk_paf()}}
 }

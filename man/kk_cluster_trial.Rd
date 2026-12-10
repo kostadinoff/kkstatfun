@@ -4,53 +4,146 @@
 \alias{kk_cluster_trial}
 \title{Cluster-Randomized Trial Analysis}
 \usage{
-kk_cluster_trial(data, outcome, treatment, cluster, alpha = 0.05)
+kk_cluster_trial(
+  data,
+  outcome,
+  treatment,
+  cluster,
+  alpha = 0.05,
+  reference = NULL
+)
 }
 \arguments{
 \item{data}{A data frame or tibble containing patient-level data.}
 
-\item{outcome}{Column name (quoted or unquoted) for outcome variable (continuous or binary 1/0).}
+\item{outcome}{Column name (bare name or string) for the outcome variable
+(continuous numeric, or binary 0/1, logical, or two-level factor/character).}
 
-\item{treatment}{Column name (quoted or unquoted) for treatment arm (1/0 or factor).}
+\item{treatment}{Column name (bare name or string) for the two-arm treatment
+indicator. Supports \code{0/1} (or two-value) numeric (smaller value = reference,
+larger = treated), logical (\code{FALSE} = reference, \code{TRUE} = treated),
+two-level factors (first level = reference, second = treated), and
+two-level character vectors (sorted alphabetically, first = reference).
+Override the reference arm explicitly via \code{reference}.}
 
-\item{cluster}{Column name (quoted or unquoted) identifying cluster unit (e.g. hospital, clinic, village).}
+\item{cluster}{Column name (bare name or string) identifying the cluster unit
+(e.g., hospital, clinic, general practice, or village).}
 
 \item{alpha}{Significance level for confidence intervals (default \code{0.05}).}
+
+\item{reference}{Optional value naming the reference (control) arm explicitly
+(matched against the observed values of \code{treatment}). Default \code{NULL} uses
+the type-based convention described under \code{treatment}.}
 }
 \value{
-A tidy tibble of class \code{kk_cluster_trial} containing:
+A one-row tidy tibble (of class \code{kk_cluster_trial} for ungrouped
+data; grouped \code{dplyr::group_by()} input returns a stacked per-group
+tibble) containing:
 \describe{
-\item{n_clusters}{Total number of clusters}
-\item{n_patients}{Total number of patients}
-\item{estimate}{Cluster-adjusted treatment effect}
-\item{se_unadjusted}{Standard error ignoring clustering}
-\item{se_cluster}{Cluster-robust standard error}
-\item{conf.low}{Lower 95\% confidence limit}
-\item{conf.high}{Upper 95\% confidence limit}
-\item{p.value}{Cluster-adjusted two-sided p-value}
-\item{icc}{Intra-cluster correlation coefficient}
-\item{deff}{Design effect multiplier}
-\item{effective_n}{Effective sample size accounting for clustering}
-\item{interpretation}{Human-readable interpretation of trial results}
+\item{n_clusters}{Total number of clusters.}
+\item{n_patients}{Total number of complete-case participants.}
+\item{estimate}{Cluster-adjusted treatment effect (mean difference for
+continuous outcomes; log-odds ratio for binary outcomes).}
+\item{se_unadjusted}{Naive individual-level standard error ignoring clustering.}
+\item{se_cluster}{Cluster-robust sandwich standard error (\code{sandwich::vcovCL}).}
+\item{conf.low}{Lower confidence limit based on \code{se_cluster}.}
+\item{conf.high}{Upper confidence limit based on \code{se_cluster}.}
+\item{p.value}{Two-sided p-value based on \code{se_cluster}.}
+\item{icc}{Within-arm intracluster correlation coefficient (ICC),
+estimated after removing the treatment-arm mean effect.}
+\item{deff}{Planning design effect accounting for cluster size and
+cluster-size variation.}
+\item{effective_n}{Planning-equivalent effective sample size
+(\code{round(n_patients / deff)}).}
+\item{method}{Regression and variance-estimation method used.}
+\item{interpretation}{Human-readable summary of the trial results.}
+\item{contrast}{Explicit arm comparison string (\code{"<treated> vs <reference>"}).}
 }
 }
 \description{
-Estimates treatment effects for cluster-randomized trials on patient-level data,
-adjusting standard errors for intra-cluster correlation (ICC) and reporting design
-effects (DEFF) and effective sample size.
+Estimates treatment effects for cluster-randomized trials on individual-level
+data, adjusting standard errors for clustering via cluster-robust sandwich
+estimators (\code{sandwich::vcovCL}) and reporting the within-arm intracluster
+correlation coefficient (ICC), planning design effect (DEFF), and effective
+sample size.
 }
 \details{
-Described in Woodward (2014) \emph{Epidemiology: Study Design and Data Analysis}, 3rd Edition, Chapter 7.4.2.
-Adjusts variance estimates using cluster sandwich estimators (\code{sandwich::vcovCL}) and computes
-intra-cluster correlation from ANOVA variance components.
+\strong{Within-arm ICC.} The intracluster correlation coefficient is estimated
+from an arm-adjusted ANOVA (\code{y ~ factor(arm) + factor(cluster)}), so
+between-cluster variance is computed \emph{within} arms after removing the
+treatment-arm mean:
+\deqn{\widehat{\mathrm{ICC}} = \max\!\left(0,\; \frac{MS_B - MS_W}{MS_B + (m_0 - 1)\,MS_W}\right),}
+where \eqn{MS_B} is the arm-adjusted between-cluster mean square, \eqn{MS_W}
+is the within-cluster residual mean square, and \eqn{m_0} is the exact
+ANOVA variance-component coefficient
+\eqn{m_0 = \mathrm{tr}\{(P_{\mathrm{arm+cluster}} - P_{\mathrm{arm}}) Z Z^\top\} / df_B},
+where \eqn{Z} is the cluster indicator matrix. For standard cluster-randomized
+designs (clusters nested within arms), \eqn{m_0} equals the pooled within-arm
+effective cluster size and reduces to the common cluster size \eqn{m} when all
+clusters are equal. For continuous outcomes, \eqn{\widehat{\mathrm{ICC}}} is
+strictly invariant to any additive treatment shift. For binary 0/1 outcomes,
+the ANOVA ICC is an observed-scale moment estimator whose value can vary with
+arm prevalences because binary variance depends on the mean. When outcomes
+are constant or residual degrees of freedom are zero (e.g., all clusters of
+size 1), ICC, DEFF, and effective sample size are returned as \code{NA}.
+
+\strong{Planning design effect (DEFF) and effective sample size.} When all
+clusters have equal size \eqn{m}, \eqn{\mathrm{DEFF} = 1 + (m - 1)\,\mathrm{ICC}}.
+For unequal cluster sizes \eqn{m_j}, \code{kk_cluster_trial()} reports the
+planning design effect of Eldridge, Ashby & Kerry (2006):
+\deqn{\mathrm{DEFF} = 1 + \left\{(1 + CV_m^2)\,\bar{m} - 1\right\}\mathrm{ICC} = 1 + \left(\frac{\sum_j m_j^2}{N} - 1\right)\mathrm{ICC},}
+where \eqn{CV_m = \sqrt{\frac{1}{K}\sum_j (m_j - \bar{m})^2} / \bar{m}} uses
+the population standard deviation of cluster sizes (reducing identically to
+\eqn{1 + (m - 1)\,\mathrm{ICC}} when \eqn{CV_m = 0}). Both \code{deff} and
+\code{effective_n} are planning summaries; under strongly asymmetric cluster sizes
+between arms, the exact variance inflation of the fitted contrast can differ.
+
+\strong{Cluster-robust inference.} Treatment effects are estimated with linear
+regression (continuous outcomes) or logistic regression (binary outcomes) and
+cluster-robust sandwich standard errors (\code{sandwich::vcovCL}). Nested cluster
+trials require at least 2 clusters per arm (and at least 4 clusters total).
+With a small number of clusters (e.g., fewer than 20--30), asymptotic
+sandwich SEs and normal-reference p-values can be anti-conservative; consider
+cluster-level t-tests or mixed-effects models with small-sample degrees of
+freedom in that setting (Bland & Kerry, 1997; Kerry & Bland, 1998).
 }
 \examples{
 library(dplyr)
 set.seed(42)
 cluster_df <- tibble(
   cluster_id = rep(1:20, each = 15),
-  treatment = rep(rep(c(1, 0), each = 10), each = 15),
-  outcome = rnorm(300, mean = 50 + rep(rep(c(1, 0), each = 10), each = 15) * 5 + rep(rnorm(20, 0, 2), each = 15), sd = 4)
+  treatment = factor(
+    rep(rep(c("Control", "Intervention"), each = 10), each = 15),
+    levels = c("Control", "Intervention")
+  ),
+  outcome = rnorm(
+    300,
+    mean = 50 + ifelse(rep(rep(c(0, 1), each = 10), each = 15) == 1, 5, 0) +
+      rep(rnorm(20, 0, 2), each = 15),
+    sd = 4
+  )
 )
 kk_cluster_trial(cluster_df, outcome, treatment, cluster_id)
+}
+\references{
+Bland JM, Kerry SM (1997). Statistics notes: Trials randomised in clusters.
+\emph{BMJ}, 315:600. \doi{10.1136/bmj.315.7108.600}
+
+Kerry SM, Bland JM (1998). Statistics notes: Sample size in cluster
+randomisation. \emph{BMJ}, 316:549. \doi{10.1136/bmj.316.7130.549}
+
+Kerry SM, Bland JM (1998). Statistics notes: The intracluster correlation
+coefficient in cluster randomisation. \emph{BMJ}, 316:1455.
+\doi{10.1136/bmj.316.7142.1455}
+
+Eldridge SM, Ashby D, Kerry S (2006). Sample size for cluster randomized
+trials: effect of coefficient of variation of cluster size and analysis
+method. \emph{Int J Epidemiol}, 35(5):1292-1300.
+\doi{10.1093/ije/dyl129}
+
+Woodward M (2014). \emph{Epidemiology: Study Design and Data Analysis},
+3rd Edition, Chapter 7.4.2. Chapman & Hall/CRC.
+}
+\seealso{
+\code{\link[=kk_crossover_trial]{kk_crossover_trial()}}, \code{\link[=kk_sample_size_epi]{kk_sample_size_epi()}}, \code{\link[=kk_icc]{kk_icc()}}
 }
